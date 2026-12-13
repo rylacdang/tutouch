@@ -45,6 +45,7 @@ import com.tutouch.app.ui.RemoteViewModel
 import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
 import com.tutouch.app.ui.components.PermissionGate
+import com.tutouch.app.ui.screens.RemoteScreen
 import com.tutouch.app.ui.theme.TuTouchTheme
 
 private enum class TuTouchTab(
@@ -162,7 +163,13 @@ private fun TuTouchAppShell(
                         .padding(innerPadding),
                 ) {
                     when (selectedTab) {
-                        TuTouchTab.REMOTE -> TabPlaceholder("Universal Remote")
+                        TuTouchTab.REMOTE -> RemoteScreen(
+                            activeProfile = uiState.activeProfile,
+                            hapticsEnabled = uiState.settings.hapticFeedback,
+                            onActionDown = viewModel::sendRemoteActionDown,
+                            onActionUp = viewModel::sendRemoteActionUp,
+                            onTapAction = viewModel::tapRemoteAction,
+                        )
                         TuTouchTab.TOUCHPAD -> TabPlaceholder("Multi-Touch Touchpad")
                         TuTouchTab.KEYBOARD -> TabPlaceholder("Wireless Keyboard")
                         TuTouchTab.SETTINGS -> TabPlaceholder("Settings")
