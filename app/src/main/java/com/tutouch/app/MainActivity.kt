@@ -45,6 +45,7 @@ import com.tutouch.app.ui.RemoteViewModel
 import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
 import com.tutouch.app.ui.components.PermissionGate
+import com.tutouch.app.ui.screens.KeyboardScreen
 import com.tutouch.app.ui.screens.RemoteScreen
 import com.tutouch.app.ui.screens.TouchpadScreen
 import com.tutouch.app.ui.theme.TuTouchTheme
@@ -182,7 +183,11 @@ private fun TuTouchAppShell(
                             onMouseButtonChange = viewModel::setMouseButtonPressed,
                             onToggleDragLock = viewModel::toggleDragLock,
                         )
-                        TuTouchTab.KEYBOARD -> TabPlaceholder("Wireless Keyboard")
+                        TuTouchTab.KEYBOARD -> KeyboardScreen(
+                            hapticsEnabled = uiState.settings.hapticFeedback,
+                            onTapKey = viewModel::tapKeyCode,
+                            onSendTextBatch = viewModel::sendTextBatch,
+                        )
                         TuTouchTab.SETTINGS -> TabPlaceholder("Settings")
                     }
                 }
