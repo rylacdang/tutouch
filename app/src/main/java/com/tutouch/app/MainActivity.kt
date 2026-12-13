@@ -46,6 +46,7 @@ import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
 import com.tutouch.app.ui.components.PermissionGate
 import com.tutouch.app.ui.screens.RemoteScreen
+import com.tutouch.app.ui.screens.TouchpadScreen
 import com.tutouch.app.ui.theme.TuTouchTheme
 
 private enum class TuTouchTab(
@@ -170,7 +171,17 @@ private fun TuTouchAppShell(
                             onActionUp = viewModel::sendRemoteActionUp,
                             onTapAction = viewModel::tapRemoteAction,
                         )
-                        TuTouchTab.TOUCHPAD -> TabPlaceholder("Multi-Touch Touchpad")
+                        TuTouchTab.TOUCHPAD -> TouchpadScreen(
+                            touchpadSensitivity = uiState.settings.touchpadSensitivity,
+                            scrollSensitivity = uiState.settings.scrollSensitivity,
+                            isDragLocked = uiState.isDragLocked,
+                            hapticsEnabled = uiState.settings.hapticFeedback,
+                            onMouseMove = viewModel::sendMouseMove,
+                            onMouseScroll = viewModel::sendMouseScroll,
+                            onMouseClick = viewModel::clickMouseButton,
+                            onMouseButtonChange = viewModel::setMouseButtonPressed,
+                            onToggleDragLock = viewModel::toggleDragLock,
+                        )
                         TuTouchTab.KEYBOARD -> TabPlaceholder("Wireless Keyboard")
                         TuTouchTab.SETTINGS -> TabPlaceholder("Settings")
                     }
