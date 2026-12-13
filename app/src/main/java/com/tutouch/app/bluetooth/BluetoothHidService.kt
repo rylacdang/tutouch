@@ -211,7 +211,7 @@ class BluetoothHidService : Service() {
         }
 
         val builder = NotificationCompat.Builder(this, TuTouchApp.CHANNEL_HID_CONNECTION)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_tutouch)
             .setContentTitle(title)
             .setContentText(contentText)
             .setOngoing(true)
