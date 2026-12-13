@@ -8,6 +8,11 @@
   <strong>Universal Bluetooth HID Remote, Multi-Touch Trackpad, Air Mouse &amp; Keyboard for Android 9+</strong>
 </p>
 
+<p align="center">
+  <a href="https://github.com/rylacdang/tutouch/releases"><img src="https://img.shields.io/github/v/release/rylacdang/tutouch?label=Download%20APK&color=F25C2A&style=for-the-badge" alt="Download Latest APK" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2A2825?style=for-the-badge" alt="MIT License" /></a>
+</p>
+
 ---
 
 **TuTouch** (*Tutok + Touch*) is an ad-free, native Android Bluetooth HID controller built for **Android 9+ (API 28+)** phones.
@@ -33,7 +38,7 @@ It uses Android's native `BluetoothHidDevice` peripheral profile—your Smart TV
 
 ## Installation
 
-1. Download the latest signed APK from [**Releases**](../../releases).
+1. Download the latest signed APK from [**GitHub Releases**](https://github.com/rylacdang/tutouch/releases).
 2. Open the APK on your Android 9+ phone and allow installing from that source if prompted.
 3. Pair your phone once with your TV or computer in Bluetooth settings, then open **TuTouch** and pick the device from the top bar.
 
