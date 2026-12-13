@@ -11,7 +11,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,13 +21,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,9 +37,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -84,6 +88,8 @@ fun PermissionGate(
     val bluetoothAdapter = remember(context) {
         context.getSystemService(BluetoothManager::class.java)?.adapter
     }
+    val latestOnReady by rememberUpdatedState(onReady)
+    val latestUnsupported by rememberUpdatedState(hidUnsupportedMessage)
 
     var hasPermissions by remember {
         mutableStateOf(BluetoothPermissions.hasRequiredBluetoothPermissions(context))
@@ -97,8 +103,8 @@ fun PermissionGate(
         {
             hasPermissions = BluetoothPermissions.hasRequiredBluetoothPermissions(context)
             isBluetoothEnabled = bluetoothAdapter?.isEnabled == true
-            if (hasPermissions && isBluetoothEnabled && hidUnsupportedMessage == null) {
-                onReady()
+            if (hasPermissions && isBluetoothEnabled && latestUnsupported == null) {
+                latestOnReady()
             }
         }
     }
@@ -130,8 +136,8 @@ fun PermissionGate(
         bluetoothAdapter == null -> {
             GateDiagnosticScreen(
                 icon = Icons.Rounded.BluetoothDisabled,
-                title = "Bluetooth Hardware Unavailable",
-                message = "TuTouch requires a device with Bluetooth hardware to act as a wireless mouse, keyboard, and remote.",
+                title = "Bluetooth hardware unavailable",
+                message = "TuTouch requires Bluetooth hardware to act as a wireless mouse, keyboard, and TV remote.",
                 primaryLabel = null,
                 onPrimaryClick = null,
                 secondaryLabel = null,
@@ -142,13 +148,13 @@ fun PermissionGate(
         !hasPermissions -> {
             GateDiagnosticScreen(
                 icon = Icons.Rounded.Bluetooth,
-                title = "Bluetooth Access Needed",
-                message = "TuTouch uses Android's native Bluetooth HID profile so your TV or PC recognizes your phone as a standard wireless remote, mouse, and keyboard—no companion app required.",
-                primaryLabel = "Grant Permissions",
+                title = "Allow Bluetooth access",
+                message = "TuTouch registers your phone as a standard Bluetooth remote, trackpad, and keyboard—no companion TV app required.",
+                primaryLabel = "Grant permissions",
                 onPrimaryClick = {
                     permissionLauncher.launch(BluetoothPermissions.allRequestedPermissions())
                 },
-                secondaryLabel = if (hasRequestedOnce) "Open App Settings" else null,
+                secondaryLabel = if (hasRequestedOnce) "Open app settings" else null,
                 onSecondaryClick = {
                     openAppSettings(context)
                 },
@@ -158,9 +164,9 @@ fun PermissionGate(
         !isBluetoothEnabled -> {
             GateDiagnosticScreen(
                 icon = Icons.Rounded.BluetoothDisabled,
-                title = "Bluetooth Is Off",
+                title = "Bluetooth is off",
                 message = "Turn on Bluetooth to connect to your paired Smart TV, PC, Mac, or tablet.",
-                primaryLabel = "Enable Bluetooth",
+                primaryLabel = "Turn on Bluetooth",
                 onPrimaryClick = {
                     val intent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
                     runCatching { enableBluetoothLauncher.launch(intent) }
@@ -168,7 +174,7 @@ fun PermissionGate(
                             context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                         }
                 },
-                secondaryLabel = "Bluetooth Settings",
+                secondaryLabel = "Bluetooth settings",
                 onSecondaryClick = {
                     context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                 },
@@ -178,13 +184,13 @@ fun PermissionGate(
         hidUnsupportedMessage != null -> {
             GateDiagnosticScreen(
                 icon = Icons.Rounded.WarningAmber,
-                title = "Bluetooth HID Unavailable",
+                title = "Bluetooth HID unavailable",
                 message = hidUnsupportedMessage,
-                primaryLabel = if (onRetryHid != null) "Retry Registration" else "Open Bluetooth Settings",
+                primaryLabel = if (onRetryHid != null) "Retry registration" else "Open Bluetooth settings",
                 onPrimaryClick = onRetryHid ?: {
                     context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                 },
-                secondaryLabel = if (onRetryHid != null) "Open Bluetooth Settings" else null,
+                secondaryLabel = if (onRetryHid != null) "Open Bluetooth settings" else null,
                 onSecondaryClick = if (onRetryHid != null) {
                     { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                 } else {
@@ -212,59 +218,65 @@ private fun GateDiagnosticScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .systemBarsPadding()
+            .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(30.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+
+        if (primaryLabel != null && onPrimaryClick != null) {
+            Spacer(modifier = Modifier.height(28.dp))
+            Button(
+                onClick = onPrimaryClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .height(48.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                if (primaryLabel != null && onPrimaryClick != null) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Button(
-                        onClick = onPrimaryClick,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(text = primaryLabel)
-                    }
-                }
-                if (secondaryLabel != null && onSecondaryClick != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onSecondaryClick,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(text = secondaryLabel)
-                    }
-                }
+                Text(text = primaryLabel)
+            }
+        }
+
+        if (secondaryLabel != null && onSecondaryClick != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onSecondaryClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Text(text = secondaryLabel)
             }
         }
     }

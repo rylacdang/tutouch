@@ -7,35 +7,24 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SettingsRemote
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,22 +33,12 @@ import com.tutouch.app.bluetooth.ConnectionState
 import com.tutouch.app.ui.RemoteViewModel
 import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
+import com.tutouch.app.ui.components.KeyboardSheet
 import com.tutouch.app.ui.components.PermissionGate
-import com.tutouch.app.ui.screens.KeyboardScreen
-import com.tutouch.app.ui.screens.RemoteScreen
+import com.tutouch.app.ui.screens.ControllerMode
+import com.tutouch.app.ui.screens.ControllerScreen
 import com.tutouch.app.ui.screens.SettingsScreen
-import com.tutouch.app.ui.screens.TouchpadScreen
 import com.tutouch.app.ui.theme.TuTouchTheme
-
-private enum class TuTouchTab(
-    val label: String,
-    val icon: ImageVector,
-) {
-    REMOTE("Remote", Icons.Rounded.SettingsRemote),
-    TOUCHPAD("Touchpad", Icons.Rounded.TouchApp),
-    KEYBOARD("Keyboard", Icons.Rounded.Keyboard),
-    SETTINGS("Settings", Icons.Rounded.Settings),
-}
 
 class MainActivity : ComponentActivity() {
     private val viewModel: RemoteViewModel by viewModels()
@@ -84,16 +63,19 @@ private fun TuTouchAppShell(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
-    var selectedTab by rememberSaveable { mutableStateOf(TuTouchTab.REMOTE) }
+
+    var controllerMode by rememberSaveable { mutableStateOf(ControllerMode.DPAD) }
+    var isKeyboardOpen by rememberSaveable { mutableStateOf(false) }
+    var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
 
     val unsupportedMessage = (uiState.connectionState as? ConnectionState.Unsupported)?.reason
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshBondedHosts()
-            } else if (event == Lifecycle.Event.ON_PAUSE) {
-                viewModel.releaseAllInputs()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.refreshBondedHosts()
+                Lifecycle.Event.ON_PAUSE -> viewModel.releaseAllInputs()
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -107,16 +89,41 @@ private fun TuTouchAppShell(
         PermissionGate(
             hidUnsupportedMessage = unsupportedMessage,
             onRetryHid = viewModel::retryHidRegistration,
-            onReady = { viewModel.startAndBindService() },
+            onReady = viewModel::startAndBindService,
         ) {
-            LaunchedEffect(Unit) {
+            DisposableEffect(lifecycleOwner, viewModel) {
                 viewModel.startAndBindService()
+                onDispose {
+                    viewModel.releaseAllInputs()
+                }
             }
 
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                topBar = {
-                    Column(modifier = Modifier.statusBarsPadding()) {
+            AnimatedContent(
+                targetState = isSettingsOpen,
+                transitionSpec = {
+                    fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                },
+                label = "SettingsTransition",
+            ) { showingSettings ->
+                if (showingSettings) {
+                    SettingsScreen(
+                        settings = uiState.settings,
+                        hasGyroscope = uiState.hasGyroscope,
+                        onTouchpadSensitivityChange = viewModel::setTouchpadSensitivity,
+                        onScrollSensitivityChange = viewModel::setScrollSensitivity,
+                        onGyroSensitivityChange = viewModel::setGyroSensitivity,
+                        onDefaultProfileChange = viewModel::setDefaultProfile,
+                        onAutoReconnectChange = viewModel::setAutoReconnect,
+                        onHapticFeedbackChange = viewModel::setHapticFeedback,
+                        onBack = { isSettingsOpen = false },
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding(),
+                    ) {
                         ConnectionBanner(
                             connectionState = uiState.connectionState,
                             activeProfile = uiState.activeProfile,
@@ -124,63 +131,34 @@ private fun TuTouchAppShell(
                             onOpenDevicePicker = viewModel::openDevicePicker,
                             onReconnect = viewModel::reconnectLastHost,
                             onDisconnect = viewModel::disconnect,
+                            onOpenSettings = {
+                                viewModel.releaseAllInputs()
+                                isSettingsOpen = true
+                            },
                         )
-                    }
-                },
-                bottomBar = {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        tonalElevation = 0.dp,
-                    ) {
-                        TuTouchTab.entries.forEach { tab ->
-                            val selected = selectedTab == tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    if (selectedTab != tab) {
-                                        viewModel.releaseAllInputs()
-                                        selectedTab = tab
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label,
-                                    )
-                                },
-                                label = { Text(text = tab.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            )
-                        }
-                    }
-                },
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    when (selectedTab) {
-                        TuTouchTab.REMOTE -> RemoteScreen(
+
+                        ControllerScreen(
+                            mode = controllerMode,
                             activeProfile = uiState.activeProfile,
-                            hapticsEnabled = uiState.settings.hapticFeedback,
-                            onActionDown = viewModel::sendRemoteActionDown,
-                            onActionUp = viewModel::sendRemoteActionUp,
-                            onTapAction = viewModel::tapRemoteAction,
-                        )
-                        TuTouchTab.TOUCHPAD -> TouchpadScreen(
                             touchpadSensitivity = uiState.settings.touchpadSensitivity,
                             scrollSensitivity = uiState.settings.scrollSensitivity,
                             isDragLocked = uiState.isDragLocked,
                             hasGyroscope = uiState.hasGyroscope,
                             isAirMouseActive = uiState.isAirMouseActive,
                             hapticsEnabled = uiState.settings.hapticFeedback,
+                            onModeChange = { next ->
+                                if (controllerMode != next) {
+                                    viewModel.releaseAllInputs()
+                                    controllerMode = next
+                                }
+                            },
+                            onOpenKeyboard = {
+                                viewModel.releaseAllInputs()
+                                isKeyboardOpen = true
+                            },
+                            onActionDown = viewModel::sendRemoteActionDown,
+                            onActionUp = viewModel::sendRemoteActionUp,
+                            onTapAction = viewModel::tapRemoteAction,
                             onMouseMove = viewModel::sendMouseMove,
                             onMouseScroll = viewModel::sendMouseScroll,
                             onMouseClick = viewModel::clickMouseButton,
@@ -188,24 +166,19 @@ private fun TuTouchAppShell(
                             onToggleDragLock = viewModel::toggleDragLock,
                             onSetAirMouseActive = viewModel::setAirMouseActive,
                             onToggleAirMouse = viewModel::toggleAirMouse,
-                        )
-                        TuTouchTab.KEYBOARD -> KeyboardScreen(
-                            hapticsEnabled = uiState.settings.hapticFeedback,
-                            onTapKey = viewModel::tapKeyCode,
-                            onSendTextBatch = viewModel::sendTextBatch,
-                        )
-                        TuTouchTab.SETTINGS -> SettingsScreen(
-                            settings = uiState.settings,
-                            hasGyroscope = uiState.hasGyroscope,
-                            onTouchpadSensitivityChange = viewModel::setTouchpadSensitivity,
-                            onScrollSensitivityChange = viewModel::setScrollSensitivity,
-                            onGyroSensitivityChange = viewModel::setGyroSensitivity,
-                            onDefaultProfileChange = viewModel::setDefaultProfile,
-                            onAutoReconnectChange = viewModel::setAutoReconnect,
-                            onHapticFeedbackChange = viewModel::setHapticFeedback,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
+            }
+
+            if (isKeyboardOpen) {
+                KeyboardSheet(
+                    hapticsEnabled = uiState.settings.hapticFeedback,
+                    onTapKey = viewModel::tapKeyCode,
+                    onSendTextBatch = viewModel::sendTextBatch,
+                    onDismiss = { isKeyboardOpen = false },
+                )
             }
 
             if (uiState.isDevicePickerOpen) {

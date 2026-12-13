@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,34 +13,39 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HostProfile
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
@@ -51,70 +56,105 @@ fun SettingsScreen(
     onDefaultProfileChange: (HostProfile) -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // Sensitivity section
-        SettingsSectionCard(title = "Pointer & Air Mouse") {
-            SensitivitySliderRow(
-                label = "Touchpad Speed",
+    // Honor native Android Back button and predictive back gesture
+    BackHandler(onBack = onBack)
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Settings",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to controller",
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
+            SectionHeading(title = "Pointer & motion")
+
+            SensitivityRow(
+                label = "Touchpad speed",
                 value = settings.touchpadSensitivity,
                 valueRange = 0.5f..4.0f,
                 onValueChange = onTouchpadSensitivityChange,
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SensitivitySliderRow(
-                label = "Two-Finger Scroll Speed",
+            SensitivityRow(
+                label = "Two-finger scroll speed",
                 value = settings.scrollSensitivity,
                 valueRange = 0.5f..3.0f,
                 onValueChange = onScrollSensitivityChange,
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SensitivitySliderRow(
-                label = "Air Mouse (Gyro) Speed",
+            SensitivityRow(
+                label = "Air Mouse (gyro) speed",
                 subtitle = if (hasGyroscope) {
-                    "Physical gyroscope detected"
+                    "Physical gyroscope active"
                 } else {
-                    "No physical gyroscope detected on this phone"
+                    "No physical gyroscope on this phone"
                 },
                 value = settings.gyroSensitivity,
                 valueRange = 0.5f..4.0f,
                 enabled = hasGyroscope,
                 onValueChange = onGyroSensitivityChange,
             )
-        }
 
-        // Default Host Profile section
-        SettingsSectionCard(
-            title = "Default Host Profile",
-            subtitle = "Used when a paired device has no saved brand override.",
-        ) {
-            HostProfile.entries.forEachIndexed { index, profile ->
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            SectionHeading(
+                title = "Default host profile",
+                subtitle = "Applied when a paired device has no saved brand override.",
+            )
+
+            HostProfile.entries.forEach { profile ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onDefaultProfileChange(profile) }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
                         selected = settings.defaultProfile == profile,
                         onClick = { onDefaultProfileChange(profile) },
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = profile.displayName,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = profile.subtitle,
@@ -123,41 +163,45 @@ fun SettingsScreen(
                         )
                     }
                 }
-                if (index < HostProfile.entries.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
             }
-        }
 
-        // Connection & Feedback
-        SettingsSectionCard(title = "Connection & Feedback") {
-            SettingsToggleRow(
-                title = "Auto-Reconnect Last Device",
-                subtitle = "Automatically reconnect to your last host when opening TuTouch.",
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            SectionHeading(title = "Behavior")
+
+            ToggleRow(
+                title = "Auto-reconnect last host",
+                subtitle = "Reconnect automatically when opening TuTouch.",
                 checked = settings.autoReconnect,
                 onCheckedChange = onAutoReconnectChange,
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsToggleRow(
-                title = "Haptic Feedback",
-                subtitle = "Subtle vibration on remote buttons, taps, and clicks.",
+            ToggleRow(
+                title = "Haptic feedback",
+                subtitle = "Tactile pulse on key presses, taps, and clicks.",
                 checked = settings.hapticFeedback,
                 onCheckedChange = onHapticFeedbackChange,
             )
-        }
 
-        // OEM Background Reliability
-        SettingsSectionCard(
-            title = "Background Stability",
-            subtitle = "On OEM skins (HiOS, MIUI/HyperOS, OneUI, ColorOS, FunTouchOS), set TuTouch battery usage to Unrestricted so Android doesn't drop Bluetooth HID when the screen dims.",
-        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            SectionHeading(
+                title = "Background reliability",
+                subtitle = "On HiOS, MIUI/HyperOS, OneUI, ColorOS, or FunTouchOS, set TuTouch battery usage to Unrestricted so Bluetooth HID stays connected when the screen dims.",
+            )
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedButton(
                     onClick = { openBatteryOptimizationSettings(context) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.BatterySaver,
@@ -165,14 +209,16 @@ fun SettingsScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "Battery Settings")
+                    Text(text = "Battery")
                 }
 
                 OutlinedButton(
                     onClick = {
                         context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Bluetooth,
@@ -183,85 +229,66 @@ fun SettingsScreen(
                     Text(text = "Bluetooth")
                 }
             }
-        }
 
-        // About card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(vertical = 18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
                 Column {
                     Text(
-                        text = "TuTouch · v1.0.0",
+                        text = "TuTouch",
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Ad-free native Bluetooth HID Air Mouse, Trackpad, Keyboard & TV Remote.",
+                        text = "Native Bluetooth HID remote · Ad-free",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(
+                    text = "v1.0.0",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
             }
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
     }
 }
 
 @Composable
-private fun SettingsSectionCard(
+private fun SectionHeading(
     title: String,
     subtitle: String? = null,
-    content: @Composable () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 20.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            content()
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
-private fun SensitivitySliderRow(
+private fun SensitivityRow(
     label: String,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
@@ -269,7 +296,11 @@ private fun SensitivitySliderRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -294,8 +325,8 @@ private fun SensitivitySliderRow(
                 }
             }
             Text(
-                text = "${String.format("%.1f", value)}×",
-                style = MaterialTheme.typography.labelLarge,
+                text = String.format(Locale.US, "%.1f×", value),
+                style = MaterialTheme.typography.labelSmall,
                 color = if (enabled) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -313,7 +344,7 @@ private fun SensitivitySliderRow(
 }
 
 @Composable
-private fun SettingsToggleRow(
+private fun ToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -323,7 +354,7 @@ private fun SettingsToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -331,7 +362,7 @@ private fun SettingsToggleRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,

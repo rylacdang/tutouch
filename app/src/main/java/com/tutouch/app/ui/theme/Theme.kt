@@ -3,41 +3,62 @@ package com.tutouch.app.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 private val TuTouchDarkColorScheme = darkColorScheme(
-    primary = ElectricCyan,
-    onPrimary = OnCyan,
-    primaryContainer = CyanContainer,
-    onPrimaryContainer = OnCyanContainer,
-    secondary = AccentIndigo,
-    onSecondary = OledBlack,
-    secondaryContainer = IndigoContainer,
-    onSecondaryContainer = OnIndigoContainer,
-    background = OledBlack,
-    onBackground = TextPrimary,
-    surface = OledBlack,
-    onSurface = TextPrimary,
-    surfaceVariant = SurfaceBase,
-    onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = SurfaceLowest,
-    surfaceContainerLow = SurfaceLow,
-    surfaceContainer = SurfaceBase,
-    surfaceContainerHigh = SurfaceHigh,
-    surfaceContainerHighest = SurfaceHighest,
-    outline = OutlineStrong,
-    outlineVariant = OutlineSubtle,
-    error = StatusError,
-    errorContainer = ErrorContainerDark,
-    onErrorContainer = OnErrorContainerDark,
+    primary = SignalVermilion,
+    onPrimary = OnVermilion,
+    primaryContainer = VermilionContainer,
+    onPrimaryContainer = OnVermilionContainer,
+    secondary = BurnishedSand,
+    onSecondary = OnSand,
+    secondaryContainer = SandContainer,
+    onSecondaryContainer = OnSandContainer,
+    background = ObsidianBase,
+    onBackground = CeramicInk,
+    surface = ObsidianBase,
+    onSurface = CeramicInk,
+    surfaceVariant = ObsidianMid,
+    onSurfaceVariant = StoneMuted,
+    surfaceContainerLowest = ObsidianLowest,
+    surfaceContainerLow = ObsidianLow,
+    surfaceContainer = ObsidianMid,
+    surfaceContainerHigh = ObsidianHigh,
+    surfaceContainerHighest = ObsidianHighest,
+    outline = HairlineStrong,
+    outlineVariant = HairlineSubtle,
+    error = LedError,
+    errorContainer = ErrorContainerWarm,
+    onErrorContainer = OnErrorContainerWarm,
 )
+
+private val TuTouchHardwareColors = TuTouchExtendedColors(
+    statusConnected = LedConnected,
+    statusConnecting = LedConnecting,
+    statusDisconnected = LedDisconnected,
+    keycapResting = ObsidianHigh,
+    keycapPressed = ObsidianHighest,
+    keycapSpecularEdge = HairlineStrong,
+    trackpadWell = ObsidianLowest,
+    trackpadDot = HairlineSubtle,
+)
+
+object TuTouchTokens {
+    val colors: TuTouchExtendedColors
+        @Composable
+        get() = LocalTuTouchColors.current
+}
 
 @Composable
 fun TuTouchTheme(
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = TuTouchDarkColorScheme,
-        typography = TuTouchTypography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalTuTouchColors provides TuTouchHardwareColors) {
+        MaterialTheme(
+            colorScheme = TuTouchDarkColorScheme,
+            typography = TuTouchTypography,
+            shapes = TuTouchShapes,
+            content = content,
+        )
+    }
 }
