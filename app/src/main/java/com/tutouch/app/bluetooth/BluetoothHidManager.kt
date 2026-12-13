@@ -32,6 +32,8 @@ class BluetoothHidManager(
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Initializing)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
 
+    private val stateLock = Any()
+
     @Volatile
     private var hidDevice: BluetoothHidDevice? = null
 
@@ -40,6 +42,12 @@ class BluetoothHidManager(
 
     @Volatile
     private var isAppRegistered: Boolean = false
+
+    @Volatile
+    private var isProxyRequested: Boolean = false
+
+    @Volatile
+    private var isRegistrationPending: Boolean = false
 
     @Volatile
     private var isStarted: Boolean = false
@@ -54,26 +62,44 @@ class BluetoothHidManager(
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
             if (profile != BluetoothProfile.HID_DEVICE) return
             val deviceProxy = proxy as? BluetoothHidDevice
-            if (deviceProxy == null) {
-                Log.e(TAG, "HID_DEVICE profile proxy was null or incompatible")
-                _connectionState.value = ConnectionState.Unsupported(
-                    "This phone's firmware did not return a valid Bluetooth HID Device proxy.",
-                )
-                return
-            }
+            synchronized(stateLock) {
+                isProxyRequested = false
+                if (deviceProxy == null) {
+                    Log.e(TAG, "HID_DEVICE profile proxy was null or incompatible")
+                    isStarted = false
+                    _connectionState.value = ConnectionState.Unsupported(
+                        "This phone's firmware did not return a valid Bluetooth HID Device proxy.",
+                    )
+                    return
+                }
+                if (!isStarted) {
+                    runCatching {
+                        bluetoothAdapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, deviceProxy)
+                    }
+                    return
+                }
+                if (hidDevice != null && (isAppRegistered || isRegistrationPending)) {
+                    Log.d(TAG, "Ignoring duplicate HID_DEVICE proxy callback while already active")
+                    return
+                }
 
-            hidDevice = deviceProxy
-            registerHidApp(deviceProxy)
+                hidDevice = deviceProxy
+                registerHidAppLocked(deviceProxy)
+            }
         }
 
         override fun onServiceDisconnected(profile: Int) {
             if (profile != BluetoothProfile.HID_DEVICE) return
             Log.w(TAG, "HID_DEVICE profile service disconnected")
-            isAppRegistered = false
-            connectedDevice = null
-            hidDevice = null
-            if (isStarted) {
-                _connectionState.value = ConnectionState.Disconnected
+            synchronized(stateLock) {
+                isProxyRequested = false
+                isRegistrationPending = false
+                isAppRegistered = false
+                connectedDevice = null
+                hidDevice = null
+                if (isStarted) {
+                    _connectionState.value = ConnectionState.Disconnected
+                }
             }
         }
     }
@@ -82,33 +108,47 @@ class BluetoothHidManager(
         @SuppressLint("MissingPermission")
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
             Log.i(TAG, "onAppStatusChanged: registered=$registered plugged=${pluggedDevice?.address}")
-            isAppRegistered = registered
+            val pendingToConnect: String?
+            val alreadyConnectedHost: BondedHost?
 
-            if (!registered) {
-                connectedDevice = null
-                if (isStarted && _connectionState.value !is ConnectionState.Unsupported) {
-                    _connectionState.value = ConnectionState.Disconnected
-                }
-                return
-            }
+            synchronized(stateLock) {
+                isRegistrationPending = false
+                isAppRegistered = registered
 
-            val proxy = hidDevice
-            if (pluggedDevice != null && proxy != null && hasConnectPermission()) {
-                val state = runCatching { proxy.getConnectionState(pluggedDevice) }.getOrDefault(
-                    BluetoothProfile.STATE_DISCONNECTED,
-                )
-                if (state == BluetoothProfile.STATE_CONNECTED) {
-                    connectedDevice = pluggedDevice
-                    pendingConnectAddress = null
-                    _connectionState.value = ConnectionState.Connected(pluggedDevice.toBondedHost())
+                if (!registered) {
+                    connectedDevice = null
+                    if (isStarted && _connectionState.value !is ConnectionState.Unsupported) {
+                        _connectionState.value = ConnectionState.Disconnected
+                    }
                     return
                 }
+
+                val proxy = hidDevice
+                if (pluggedDevice != null && proxy != null && hasConnectPermission()) {
+                    val state = runCatching { proxy.getConnectionState(pluggedDevice) }.getOrDefault(
+                        BluetoothProfile.STATE_DISCONNECTED,
+                    )
+                    if (state == BluetoothProfile.STATE_CONNECTED) {
+                        connectedDevice = pluggedDevice
+                        pendingConnectAddress = null
+                        alreadyConnectedHost = pluggedDevice.toBondedHost()
+                        pendingToConnect = null
+                    } else {
+                        alreadyConnectedHost = null
+                        pendingToConnect = pendingConnectAddress
+                        pendingConnectAddress = null
+                    }
+                } else {
+                    alreadyConnectedHost = null
+                    pendingToConnect = pendingConnectAddress
+                    pendingConnectAddress = null
+                }
             }
 
-            val pending = pendingConnectAddress
-            if (pending != null) {
-                pendingConnectAddress = null
-                connect(pending)
+            if (alreadyConnectedHost != null) {
+                _connectionState.value = ConnectionState.Connected(alreadyConnectedHost)
+            } else if (pendingToConnect != null) {
+                connect(pendingToConnect)
             } else {
                 _connectionState.value = ConnectionState.Disconnected
             }
@@ -187,61 +227,82 @@ class BluetoothHidManager(
     }
 
     fun start() {
-        if (isStarted && hidDevice != null && isAppRegistered) return
-
-        val adapter = bluetoothAdapter
-        if (adapter == null) {
-            _connectionState.value = ConnectionState.Unsupported(
-                "Bluetooth hardware is not available on this device.",
-            )
-            return
-        }
-        if (!hasConnectPermission()) {
-            _connectionState.value = ConnectionState.Error(
-                "Bluetooth connect permission is required before starting HID service.",
-            )
-            return
-        }
-        if (!adapter.isEnabled) {
-            _connectionState.value = ConnectionState.Error(
-                "Bluetooth is turned off. Turn on Bluetooth and try again.",
-            )
-            return
-        }
-
-        isStarted = true
-        if (callbackExecutor == null || callbackExecutor?.isShutdown == true) {
-            callbackExecutor = Executors.newSingleThreadExecutor { runnable ->
-                Thread(runnable, "TuTouch-HID").apply { isDaemon = true }
+        synchronized(stateLock) {
+            if (isAppRegistered || isRegistrationPending || isProxyRequested) {
+                return
             }
-        }
 
-        val existingProxy = hidDevice
-        if (existingProxy != null) {
-            if (!isAppRegistered) {
-                registerHidApp(existingProxy)
+            val adapter = bluetoothAdapter
+            if (adapter == null) {
+                _connectionState.value = ConnectionState.Unsupported(
+                    "Bluetooth hardware is not available on this device.",
+                )
+                return
             }
-            return
-        }
+            if (!hasConnectPermission()) {
+                _connectionState.value = ConnectionState.Error(
+                    "Bluetooth connect permission is required before starting HID service.",
+                )
+                return
+            }
+            if (!adapter.isEnabled) {
+                _connectionState.value = ConnectionState.Error(
+                    "Bluetooth is turned off. Turn on Bluetooth and try again.",
+                )
+                return
+            }
 
-        _connectionState.value = ConnectionState.Initializing
-        val supported = runCatching {
-            adapter.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE)
-        }.getOrElse { error ->
-            Log.e(TAG, "getProfileProxy threw an exception", error)
-            false
-        }
+            isStarted = true
+            if (callbackExecutor == null || callbackExecutor?.isShutdown == true) {
+                callbackExecutor = Executors.newSingleThreadExecutor { runnable ->
+                    Thread(runnable, "TuTouch-HID").apply { isDaemon = true }
+                }
+            }
 
-        if (!supported) {
-            isStarted = false
-            _connectionState.value = ConnectionState.Unsupported(
-                "This phone's Android ROM does not support Bluetooth HID Device (peripheral) mode.",
-            )
+            val existingProxy = hidDevice
+            if (existingProxy != null) {
+                registerHidAppLocked(existingProxy)
+                return
+            }
+
+            isProxyRequested = true
+            _connectionState.value = ConnectionState.Initializing
+            val supported = runCatching {
+                adapter.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE)
+            }.getOrElse { error ->
+                Log.e(TAG, "getProfileProxy threw an exception", error)
+                false
+            }
+
+            if (!supported) {
+                isProxyRequested = false
+                isStarted = false
+                _connectionState.value = ConnectionState.Unsupported(
+                    "This phone's Android ROM does not support Bluetooth HID Device (peripheral) mode.",
+                )
+            }
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun registerHidApp(proxy: BluetoothHidDevice) {
+    fun retryRegistration() {
+        synchronized(stateLock) {
+            val proxy = hidDevice
+            if (proxy != null && hasConnectPermission()) {
+                runCatching { proxy.unregisterApp() }
+            }
+            isAppRegistered = false
+            isRegistrationPending = false
+            isProxyRequested = false
+            connectedDevice = null
+        }
+        start()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun registerHidAppLocked(proxy: BluetoothHidDevice) {
+        if (isAppRegistered || isRegistrationPending) return
+
         if (!hasConnectPermission()) {
             _connectionState.value = ConnectionState.Error("Missing Bluetooth connect permission.")
             return
@@ -255,6 +316,7 @@ class BluetoothHidManager(
             HidDescriptor.REPORT_DESCRIPTOR,
         )
 
+        isRegistrationPending = true
         val registered = runCatching {
             // Passing null QoS improves compatibility across OEM Bluetooth stacks.
             proxy.registerApp(sdpSettings, null, null, executor, hidCallback)
@@ -264,9 +326,10 @@ class BluetoothHidManager(
         }
 
         if (!registered) {
+            isRegistrationPending = false
             Log.e(TAG, "registerApp returned false")
             _connectionState.value = ConnectionState.Unsupported(
-                "Bluetooth HID registration was rejected by this device's firmware (or another HID peripheral app is currently active).",
+                "Bluetooth HID registration was rejected by this device's firmware (or another HID peripheral app is currently active). Close/force-stop any other Air Mouse app, toggle Bluetooth off & on, then tap Retry.",
             )
         }
     }
@@ -415,17 +478,33 @@ class BluetoothHidManager(
 
     @SuppressLint("MissingPermission")
     fun stop() {
-        isStarted = false
-        pendingConnectAddress = null
-        val proxy = hidDevice
-        val device = connectedDevice
+        val proxy: BluetoothHidDevice?
+        val device: BluetoothDevice?
+        val wasRegistered: Boolean
+
+        synchronized(stateLock) {
+            isStarted = false
+            isProxyRequested = false
+            isRegistrationPending = false
+            pendingConnectAddress = null
+            proxy = hidDevice
+            device = connectedDevice
+            wasRegistered = isAppRegistered
+            isAppRegistered = false
+            connectedDevice = null
+            hidDevice = null
+        }
 
         if (proxy != null && hasConnectPermission()) {
-            if (device != null && isAppRegistered) {
-                releaseAllInputs()
-                runCatching { proxy.disconnect(device) }
+            if (device != null && wasRegistered) {
+                runCatching {
+                    proxy.sendReport(device, HidConstants.REPORT_ID_MOUSE, HidReportBuilder.mouseReleaseReport())
+                    proxy.sendReport(device, HidConstants.REPORT_ID_KEYBOARD, HidReportBuilder.keyboardReleaseReport())
+                    proxy.sendReport(device, HidConstants.REPORT_ID_CONSUMER, HidReportBuilder.consumerReleaseReport())
+                    proxy.disconnect(device)
+                }
             }
-            if (isAppRegistered) {
+            if (wasRegistered) {
                 runCatching { proxy.unregisterApp() }
             }
             runCatching {
@@ -433,9 +512,6 @@ class BluetoothHidManager(
             }
         }
 
-        isAppRegistered = false
-        connectedDevice = null
-        hidDevice = null
         callbackExecutor?.shutdownNow()
         callbackExecutor = null
         _connectionState.value = ConnectionState.Disconnected

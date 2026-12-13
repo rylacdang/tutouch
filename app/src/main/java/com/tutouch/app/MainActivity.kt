@@ -106,6 +106,7 @@ private fun TuTouchAppShell(
     ) {
         PermissionGate(
             hidUnsupportedMessage = unsupportedMessage,
+            onRetryHid = viewModel::retryHidRegistration,
             onReady = { viewModel.startAndBindService() },
         ) {
             LaunchedEffect(Unit) {

@@ -75,6 +75,7 @@ object BluetoothPermissions {
 @Composable
 fun PermissionGate(
     hidUnsupportedMessage: String? = null,
+    onRetryHid: (() -> Unit)? = null,
     onReady: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -177,14 +178,18 @@ fun PermissionGate(
         hidUnsupportedMessage != null -> {
             GateDiagnosticScreen(
                 icon = Icons.Rounded.WarningAmber,
-                title = "Bluetooth HID Not Supported",
+                title = "Bluetooth HID Unavailable",
                 message = hidUnsupportedMessage,
-                primaryLabel = "Open Bluetooth Settings",
-                onPrimaryClick = {
+                primaryLabel = if (onRetryHid != null) "Retry Registration" else "Open Bluetooth Settings",
+                onPrimaryClick = onRetryHid ?: {
                     context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                 },
-                secondaryLabel = null,
-                onSecondaryClick = null,
+                secondaryLabel = if (onRetryHid != null) "Open Bluetooth Settings" else null,
+                onSecondaryClick = if (onRetryHid != null) {
+                    { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                } else {
+                    null
+                },
             )
         }
 

@@ -118,6 +118,14 @@ class RemoteViewModel(
         context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
     }
 
+    fun retryHidRegistration() {
+        if (isServiceBound) {
+            hidService?.retryRegistration()
+        } else {
+            startAndBindService()
+        }
+    }
+
     fun refreshBondedHosts() {
         val hosts = hidService?.getBondedHosts().orEmpty()
         _uiState.update { it.copy(bondedHosts = hosts) }

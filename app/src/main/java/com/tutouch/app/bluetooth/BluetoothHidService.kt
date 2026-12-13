@@ -92,6 +92,11 @@ class BluetoothHidService : Service() {
         hidManager.start()
     }
 
+    fun retryRegistration() {
+        ensureForeground()
+        hidManager.retryRegistration()
+    }
+
     fun getBondedHosts(): List<BondedHost> = hidManager.getBondedHosts()
 
     fun connect(address: String): Boolean {
