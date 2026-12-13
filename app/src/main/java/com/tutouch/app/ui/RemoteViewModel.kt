@@ -1,0 +1,363 @@
+package com.tutouch.app.ui
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.os.IBinder
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.tutouch.app.bluetooth.BluetoothHidService
+import com.tutouch.app.bluetooth.BondedHost
+import com.tutouch.app.bluetooth.ConnectionState
+import com.tutouch.app.data.SettingsRepository
+import com.tutouch.app.data.UserSettings
+import com.tutouch.app.hid.HidConstants
+import com.tutouch.app.hid.HostProfile
+import com.tutouch.app.hid.KeyCodeMapper
+import com.tutouch.app.hid.RemoteAction
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class RemoteUiState(
+    val connectionState: ConnectionState = ConnectionState.Initializing,
+    val bondedHosts: List<BondedHost> = emptyList(),
+    val settings: UserSettings = UserSettings(),
+    val activeProfile: HostProfile = HostProfile.UNIVERSAL,
+    val isDevicePickerOpen: Boolean = false,
+    val isDragLocked: Boolean = false,
+    val isAirMouseActive: Boolean = false,
+    val hasGyroscope: Boolean = false,
+) {
+    val activeHost: BondedHost?
+        get() = when (val state = connectionState) {
+            is ConnectionState.Connected -> state.host
+            is ConnectionState.Connecting -> state.host
+            else -> null
+        }
+
+    val isConnected: Boolean
+        get() = connectionState is ConnectionState.Connected
+}
+
+class RemoteViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
+
+    private val settingsRepository = SettingsRepository(application)
+
+    private val _uiState = MutableStateFlow(RemoteUiState())
+    val uiState: StateFlow<RemoteUiState> = _uiState.asStateFlow()
+
+    private var hidService: BluetoothHidService? = null
+    private var isServiceBound = false
+    private var serviceStateJob: Job? = null
+    private var hasAttemptedAutoReconnect = false
+    private var userInitiatedDisconnect = false
+    private var activeMouseButtons: Int = HidConstants.MOUSE_BUTTON_NONE
+
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val binder = service as? BluetoothHidService.LocalBinder ?: return
+            val boundService = binder.getService()
+            hidService = boundService
+            isServiceBound = true
+            boundService.ensureStarted()
+            refreshBondedHosts()
+
+            serviceStateJob?.cancel()
+            serviceStateJob = viewModelScope.launch {
+                boundService.connectionState.collect { state ->
+                    handleConnectionStateChange(state)
+                }
+            }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            serviceStateJob?.cancel()
+            hidService = null
+            isServiceBound = false
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            settingsRepository.settingsFlow.collect { settings ->
+                _uiState.update { current ->
+                    current.copy(
+                        settings = settings,
+                        activeProfile = settings.resolveProfile(current.activeHost),
+                    )
+                }
+            }
+        }
+    }
+
+    fun startAndBindService() {
+        val context = getApplication<Application>()
+        if (isServiceBound) {
+            hidService?.ensureStarted()
+            refreshBondedHosts()
+            return
+        }
+
+        val intent = BluetoothHidService.startIntent(context)
+        runCatching {
+            ContextCompat.startForegroundService(context, intent)
+        }
+        context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+    }
+
+    fun refreshBondedHosts() {
+        val hosts = hidService?.getBondedHosts().orEmpty()
+        _uiState.update { it.copy(bondedHosts = hosts) }
+    }
+
+    fun openDevicePicker() {
+        refreshBondedHosts()
+        _uiState.update { it.copy(isDevicePickerOpen = true) }
+    }
+
+    fun closeDevicePicker() {
+        _uiState.update { it.copy(isDevicePickerOpen = false) }
+    }
+
+    fun connectToHost(host: BondedHost) {
+        userInitiatedDisconnect = false
+        hasAttemptedAutoReconnect = true
+        viewModelScope.launch {
+            settingsRepository.setLastHost(host)
+        }
+        _uiState.update { current ->
+            current.copy(
+                activeProfile = current.settings.resolveProfile(host),
+                isDevicePickerOpen = false,
+            )
+        }
+        hidService?.connect(host.address)
+    }
+
+    fun reconnectLastHost() {
+        val address = _uiState.value.settings.lastHostAddress ?: return
+        userInitiatedDisconnect = false
+        hasAttemptedAutoReconnect = true
+        val matchingHost = _uiState.value.bondedHosts.firstOrNull {
+            it.address.equals(address, ignoreCase = true)
+        }
+        if (matchingHost != null) {
+            connectToHost(matchingHost)
+        } else {
+            hidService?.connect(address)
+        }
+    }
+
+    fun disconnect() {
+        userInitiatedDisconnect = true
+        activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
+        _uiState.update { it.copy(isDragLocked = false, isAirMouseActive = false) }
+        hidService?.disconnect()
+    }
+
+    fun setProfileForHost(address: String, profile: HostProfile) {
+        viewModelScope.launch {
+            settingsRepository.setHostProfile(address, profile)
+        }
+    }
+
+    fun setDefaultProfile(profile: HostProfile) {
+        viewModelScope.launch {
+            settingsRepository.setDefaultProfile(profile)
+        }
+    }
+
+    fun setTouchpadSensitivity(value: Float) {
+        viewModelScope.launch {
+            settingsRepository.setTouchpadSensitivity(value)
+        }
+    }
+
+    fun setScrollSensitivity(value: Float) {
+        viewModelScope.launch {
+            settingsRepository.setScrollSensitivity(value)
+        }
+    }
+
+    fun setGyroSensitivity(value: Float) {
+        viewModelScope.launch {
+            settingsRepository.setGyroSensitivity(value)
+        }
+    }
+
+    fun setAutoReconnect(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoReconnect(enabled)
+        }
+    }
+
+    fun setHapticFeedback(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHapticFeedback(enabled)
+        }
+    }
+
+    fun sendRemoteActionDown(action: RemoteAction) {
+        val command = _uiState.value.activeProfile.mapAction(action)
+        hidService?.sendHidCommandDown(command)
+    }
+
+    fun sendRemoteActionUp(action: RemoteAction) {
+        val command = _uiState.value.activeProfile.mapAction(action)
+        hidService?.sendHidCommandUp(command)
+    }
+
+    fun tapRemoteAction(action: RemoteAction) {
+        viewModelScope.launch {
+            val command = _uiState.value.activeProfile.mapAction(action)
+            hidService?.sendHidCommandDown(command)
+            delay(KEY_TAP_HOLD_MS)
+            hidService?.sendHidCommandUp(command)
+        }
+    }
+
+    fun sendMouseMove(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        val buttons = effectiveMouseButtons()
+        hidService?.sendMouseReport(buttons = buttons, dx = dx, dy = dy, wheel = 0)
+    }
+
+    fun sendMouseScroll(wheel: Int) {
+        if (wheel == 0) return
+        val buttons = effectiveMouseButtons()
+        hidService?.sendMouseReport(buttons = buttons, dx = 0, dy = 0, wheel = wheel)
+    }
+
+    fun setMouseButtonPressed(buttonMask: Int, pressed: Boolean) {
+        activeMouseButtons = if (pressed) {
+            activeMouseButtons or buttonMask
+        } else {
+            activeMouseButtons and buttonMask.inv()
+        }
+        hidService?.sendMouseReport(buttons = effectiveMouseButtons())
+    }
+
+    fun clickMouseButton(buttonMask: Int) {
+        viewModelScope.launch {
+            val pressedMask = effectiveMouseButtons() or buttonMask
+            hidService?.sendMouseReport(buttons = pressedMask)
+            delay(MOUSE_CLICK_HOLD_MS)
+            hidService?.sendMouseReport(buttons = effectiveMouseButtons())
+        }
+    }
+
+    fun toggleDragLock() {
+        val nextLocked = !_uiState.value.isDragLocked
+        _uiState.update { it.copy(isDragLocked = nextLocked) }
+        hidService?.sendMouseReport(buttons = effectiveMouseButtons())
+    }
+
+    fun tapKeyCode(keyCode: Int, modifiers: Int = HidConstants.MOD_NONE) {
+        viewModelScope.launch {
+            hidService?.sendKeyboardPress(keyCode = keyCode, modifiers = modifiers)
+            delay(KEY_TAP_HOLD_MS)
+            hidService?.sendKeyboardRelease()
+        }
+    }
+
+    fun sendCharacter(char: Char) {
+        val stroke = KeyCodeMapper.mapChar(char) ?: return
+        tapKeyCode(stroke.keyCode, stroke.modifiers)
+    }
+
+    fun sendTextBatch(text: String) {
+        val strokes = KeyCodeMapper.mapText(text)
+        if (strokes.isEmpty()) return
+        viewModelScope.launch {
+            strokes.forEach { stroke ->
+                hidService?.sendKeyboardPress(stroke.keyCode, stroke.modifiers)
+                delay(BATCH_KEY_HOLD_MS)
+                hidService?.sendKeyboardRelease()
+                delay(BATCH_KEY_GAP_MS)
+            }
+        }
+    }
+
+    fun releaseAllInputs() {
+        activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
+        _uiState.update { it.copy(isDragLocked = false) }
+        hidService?.releaseAllInputs()
+    }
+
+    private fun effectiveMouseButtons(): Int =
+        if (_uiState.value.isDragLocked) {
+            activeMouseButtons or HidConstants.MOUSE_BUTTON_LEFT
+        } else {
+            activeMouseButtons
+        }
+
+    private fun handleConnectionStateChange(state: ConnectionState) {
+        if (state is ConnectionState.Connected) {
+            viewModelScope.launch {
+                settingsRepository.setLastHost(state.host)
+            }
+        }
+        if (state is ConnectionState.Disconnected) {
+            activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
+        }
+
+        _uiState.update { current ->
+            val host = when (state) {
+                is ConnectionState.Connected -> state.host
+                is ConnectionState.Connecting -> state.host
+                else -> null
+            }
+            current.copy(
+                connectionState = state,
+                activeProfile = current.settings.resolveProfile(host),
+                isDragLocked = if (state is ConnectionState.Connected) current.isDragLocked else false,
+                isAirMouseActive = if (state is ConnectionState.Connected) current.isAirMouseActive else false,
+            )
+        }
+
+        val current = _uiState.value
+        if (state is ConnectionState.Disconnected &&
+            current.settings.autoReconnect &&
+            !hasAttemptedAutoReconnect &&
+            !userInitiatedDisconnect
+        ) {
+            val lastMac = current.settings.lastHostAddress
+            val knownHost = current.bondedHosts.firstOrNull {
+                it.address.equals(lastMac, ignoreCase = true)
+            }
+            if (knownHost != null) {
+                hasAttemptedAutoReconnect = true
+                hidService?.connect(knownHost.address)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        hidService?.releaseAllInputs()
+        serviceStateJob?.cancel()
+        if (isServiceBound) {
+            runCatching {
+                getApplication<Application>().unbindService(serviceConnection)
+            }
+            isServiceBound = false
+        }
+        hidService = null
+        super.onCleared()
+    }
+
+    companion object {
+        private const val KEY_TAP_HOLD_MS = 28L
+        private const val MOUSE_CLICK_HOLD_MS = 32L
+        private const val BATCH_KEY_HOLD_MS = 18L
+        private const val BATCH_KEY_GAP_MS = 16L
+    }
+}
