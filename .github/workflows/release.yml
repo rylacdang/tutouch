@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Signed APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.name }}
+
+      - name: Validate release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.TUTOUCH_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.TUTOUCH_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TUTOUCH_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.TUTOUCH_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::Missing signing secrets. Configure TUTOUCH_KEYSTORE_BASE64, TUTOUCH_KEYSTORE_PASSWORD, TUTOUCH_KEY_ALIAS, and TUTOUCH_KEY_PASSWORD in GitHub repository secrets."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/tutouch-release.jks"
+          echo "TUTOUCH_KEYSTORE_PATH=$RUNNER_TEMP/tutouch-release.jks" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Test, lint, and build signed release APK
+        env:
+          TUTOUCH_KEYSTORE_PASSWORD: ${{ secrets.TUTOUCH_KEYSTORE_PASSWORD }}
+          TUTOUCH_KEY_ALIAS: ${{ secrets.TUTOUCH_KEY_ALIAS }}
+          TUTOUCH_KEY_PASSWORD: ${{ secrets.TUTOUCH_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest lintDebug assembleRelease --stacktrace
+
+      - name: Prepare release artifacts and notes
+        id: prep
+        run: |
+          TAG="${{ steps.tag.outputs.name }}"
+          VERSION="${TAG#v}"
+          SRC_APK="app/build/outputs/apk/release/app-release.apk"
+
+          if [ ! -f "$SRC_APK" ]; then
+            echo "::error::Signed APK not found at $SRC_APK"
+            exit 1
+          fi
+
+          DIST_DIR="$RUNNER_TEMP/dist"
+          mkdir -p "$DIST_DIR"
+          OUT_APK="$DIST_DIR/TuTouch-${TAG}.apk"
+          cp "$SRC_APK" "$OUT_APK"
+          (cd "$DIST_DIR" && sha256sum "TuTouch-${TAG}.apk" > "TuTouch-${TAG}.apk.sha256")
+
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { flag=1; next }
+            /^## \[/ && flag { exit }
+            flag { print }
+          ' CHANGELOG.md > "$NOTES_FILE"
+
+          if [ ! -s "$NOTES_FILE" ]; then
+            echo "Release ${TAG}" > "$NOTES_FILE"
+          fi
+
+          echo "apk=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "sha=$DIST_DIR/TuTouch-${TAG}.apk.sha256" >> "$GITHUB_OUTPUT"
+          echo "notes=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.prep.outputs.apk }}" "${{ steps.prep.outputs.sha }}" --clobber
+            gh release edit "$TAG" --notes-file "${{ steps.prep.outputs.notes }}"
+          else
+            gh release create "$TAG" \
+              "${{ steps.prep.outputs.apk }}" \
+              "${{ steps.prep.outputs.sha }}" \
+              --title "TuTouch ${TAG}" \
+              --notes-file "${{ steps.prep.outputs.notes }}"
+          fi
