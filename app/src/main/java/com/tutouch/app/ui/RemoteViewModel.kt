@@ -61,6 +61,7 @@ class RemoteViewModel(
 
     private var hidService: BluetoothHidService? = null
     private var isServiceBound = false
+    private var isBindRequested = false
     private var serviceStateJob: Job? = null
     private var hasAttemptedAutoReconnect = false
     private var userInitiatedDisconnect = false
@@ -87,6 +88,7 @@ class RemoteViewModel(
             serviceStateJob?.cancel()
             hidService = null
             isServiceBound = false
+            isBindRequested = false
         }
     }
 
@@ -105,12 +107,13 @@ class RemoteViewModel(
 
     fun startAndBindService() {
         val context = getApplication<Application>()
-        if (isServiceBound) {
+        if (isServiceBound || isBindRequested) {
             hidService?.ensureStarted()
             refreshBondedHosts()
             return
         }
 
+        isBindRequested = true
         val intent = BluetoothHidService.startIntent(context)
         runCatching {
             ContextCompat.startForegroundService(context, intent)
@@ -383,11 +386,12 @@ class RemoteViewModel(
         gyroAirMouseEngine.stop()
         hidService?.releaseAllInputs()
         serviceStateJob?.cancel()
-        if (isServiceBound) {
+        if (isServiceBound || isBindRequested) {
             runCatching {
                 getApplication<Application>().unbindService(serviceConnection)
             }
             isServiceBound = false
+            isBindRequested = false
         }
         hidService = null
         super.onCleared()

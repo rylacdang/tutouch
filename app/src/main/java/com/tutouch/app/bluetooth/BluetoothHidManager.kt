@@ -55,6 +55,9 @@ class BluetoothHidManager(
     @Volatile
     private var pendingConnectAddress: String? = null
 
+    @Volatile
+    private var lastMouseLogTimeMs: Long = 0L
+
     private var callbackExecutor: ExecutorService? = null
 
     private val profileListener = object : BluetoothProfile.ServiceListener {
@@ -465,15 +468,37 @@ class BluetoothHidManager(
 
     @SuppressLint("MissingPermission")
     fun sendReport(reportId: Int, data: ByteArray): Boolean {
-        val proxy = hidDevice ?: return false
-        val device = connectedDevice ?: return false
-        if (!isAppRegistered || !hasConnectPermission()) return false
-        return runCatching {
+        val proxy = hidDevice
+        val device = connectedDevice
+        if (proxy == null || device == null || !isAppRegistered || !hasConnectPermission()) {
+            Log.w(
+                TAG,
+                "sendReport(id=$reportId) skipped: proxy=${proxy != null} device=${device?.address} registered=$isAppRegistered",
+            )
+            return false
+        }
+        val sent = runCatching {
             proxy.sendReport(device, reportId, data)
         }.getOrElse { error ->
             Log.w(TAG, "sendReport failed for id=$reportId", error)
             false
         }
+        if (!sent || reportId != HidConstants.REPORT_ID_MOUSE) {
+            Log.i(
+                TAG,
+                "sendReport(id=$reportId, bytes=${data.joinToString(" ") { "%02X".format(it) }}) -> $sent",
+            )
+        } else {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastMouseLogTimeMs >= 1000L) {
+                lastMouseLogTimeMs = now
+                Log.i(
+                    TAG,
+                    "sendReport(mouse, bytes=${data.joinToString(" ") { "%02X".format(it) }}) -> $sent",
+                )
+            }
+        }
+        return sent
     }
 
     @SuppressLint("MissingPermission")
