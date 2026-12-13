@@ -18,13 +18,31 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val keystorePath = System.getenv("TUTOUCH_KEYSTORE_PATH")
+    val hasReleaseSigning = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storePassword = System.getenv("TUTOUCH_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("TUTOUCH_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("TUTOUCH_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -39,6 +57,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
     }
 
     packaging {
