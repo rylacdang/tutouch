@@ -29,7 +29,7 @@ class HostProfileMapperTest {
     }
 
     @Test
-    fun samsungTizenProfileMapsEscBackF5HomeAndF6Source() {
+    fun samsungTizenProfileMapsEscBackF5HomeF6SourceAndF8ToF10Volume() {
         assertEquals(
             HidCommand.KeyboardKey(HidConstants.KEY_ESCAPE),
             HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.BACK),
@@ -43,8 +43,16 @@ class HostProfileMapperTest {
             HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.SOURCE),
         )
         assertEquals(
-            HidCommand.ConsumerKey(HidConstants.CONSUMER_MUTE),
+            HidCommand.KeyboardKey(HidConstants.KEY_F8),
             HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.MUTE),
+        )
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_F9),
+            HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.VOLUME_DOWN),
+        )
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_F10),
+            HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.VOLUME_UP),
         )
     }
 

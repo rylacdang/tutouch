@@ -46,7 +46,7 @@ enum class HostProfile(
         id = "samsung_tizen",
         displayName = "Samsung Tizen TV",
         shortLabel = "Samsung TV",
-        subtitle = "Samsung Smart TVs (Esc Back, F5 Home, F6 Source)",
+        subtitle = "Samsung Smart TVs (Esc Back, F5 Home, F6 Source, F8-F10 Vol)",
     ),
     LG_WEBOS(
         id = "lg_webos",
@@ -90,9 +90,20 @@ enum class HostProfile(
             UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.KeyboardKey(HidConstants.KEY_MENU)
         }
 
-        RemoteAction.VOLUME_UP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_VOLUME_UP)
-        RemoteAction.VOLUME_DOWN -> HidCommand.ConsumerKey(HidConstants.CONSUMER_VOLUME_DOWN)
-        RemoteAction.MUTE -> HidCommand.ConsumerKey(HidConstants.CONSUMER_MUTE)
+        RemoteAction.VOLUME_UP -> when (this) {
+            SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_F10)
+            UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_VOLUME_UP)
+        }
+
+        RemoteAction.VOLUME_DOWN -> when (this) {
+            SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_F9)
+            UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_VOLUME_DOWN)
+        }
+
+        RemoteAction.MUTE -> when (this) {
+            SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_F8)
+            UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_MUTE)
+        }
         RemoteAction.PLAY_PAUSE -> HidCommand.ConsumerKey(HidConstants.CONSUMER_PLAY_PAUSE)
         RemoteAction.MEDIA_NEXT -> HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_NEXT)
         RemoteAction.MEDIA_PREV -> HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_PREV)

@@ -517,8 +517,11 @@ private fun HoldableSurface(
                     waitForUpOrCancellation()
                 } finally {
                     isPressed = false
-                    repeatJob?.cancel()
-                    latestOnUp()
+                    if (repeatJob != null) {
+                        repeatJob.cancel()
+                    } else {
+                        latestOnUp()
+                    }
                 }
             }
         },

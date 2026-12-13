@@ -1,9 +1,9 @@
 package com.tutouch.app.hid
 
 object HidConstants {
-    // Composite HID Report IDs
-    const val REPORT_ID_MOUSE = 1
-    const val REPORT_ID_KEYBOARD = 2
+    // Composite HID Report IDs (standard order: 1 = Keyboard, 2 = Mouse, 3 = Consumer)
+    const val REPORT_ID_KEYBOARD = 1
+    const val REPORT_ID_MOUSE = 2
     const val REPORT_ID_CONSUMER = 3
 
     // Exact report payload sizes (excluding Report ID, which Android passes separately)
