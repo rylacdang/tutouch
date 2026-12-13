@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "impeccable": {
+      "commit": "6a5c946804d4429fbc04662917b5f1d1cd276be9",
+      "computedHash": "0634d05b0db7b63057386f22005717c2a4757426b2e719817d6092c738cb6cd2",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "jetpack-compose-performance": {
+      "commit": "3b5552aefa4cdf0fe5996a002ff4dea7f0e14fe9",
+      "computedHash": "22e1854b3bd77e3619c1ccc72137bc13b338b474839e8e81409707933411b61a",
+      "skillPath": "jetpack-compose/jetpack-compose-performance/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "mobile-android-design": {
+      "commit": "36715e2bc3094d584612ec4cf91d290bfb526ac8",
+      "computedHash": "55efd53301a7dedb208b426587aa66672e3450449c59f4729340f5fa1b96f7ff",
+      "skillPath": "plugins/ui-design/skills/mobile-android-design/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
