@@ -51,7 +51,7 @@ $env:TUTOUCH_KEY_PASSWORD = "your-key-password"
 .\gradlew.bat assembleRelease
 ```
 
-For GitHub Actions, store `TUTOUCH_KEYSTORE_BASE64`, `TUTOUCH_KEYSTORE_PASSWORD`, `TUTOUCH_KEY_ALIAS`, and `TUTOUCH_KEY_PASSWORD` in Repository Secrets and `.github/workflows/ci.yml` will sign the `tutouch-release-apk` artifact automatically.
+For automated GitHub Releases, store `TUTOUCH_KEYSTORE_BASE64`, `TUTOUCH_KEYSTORE_PASSWORD`, `TUTOUCH_KEY_ALIAS`, and `TUTOUCH_KEY_PASSWORD` in Repository Secrets—`.github/workflows/release.yml` signs and publishes the APK whenever you push a `v*` tag.
 
 ---
 
