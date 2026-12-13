@@ -17,6 +17,7 @@ import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.KeyCodeMapper
 import com.tutouch.app.hid.RemoteAction
+import com.tutouch.app.sensor.GyroAirMouseEngine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,8 +52,11 @@ class RemoteViewModel(
 ) : AndroidViewModel(application) {
 
     private val settingsRepository = SettingsRepository(application)
+    private val gyroAirMouseEngine = GyroAirMouseEngine(application)
 
-    private val _uiState = MutableStateFlow(RemoteUiState())
+    private val _uiState = MutableStateFlow(
+        RemoteUiState(hasGyroscope = gyroAirMouseEngine.isGyroscopeAvailable),
+    )
     val uiState: StateFlow<RemoteUiState> = _uiState.asStateFlow()
 
     private var hidService: BluetoothHidService? = null
@@ -159,6 +163,7 @@ class RemoteViewModel(
 
     fun disconnect() {
         userInitiatedDisconnect = true
+        gyroAirMouseEngine.stop()
         activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
         _uiState.update { it.copy(isDragLocked = false, isAirMouseActive = false) }
         hidService?.disconnect()
@@ -261,6 +266,27 @@ class RemoteViewModel(
         hidService?.sendMouseReport(buttons = effectiveMouseButtons())
     }
 
+    fun setAirMouseActive(active: Boolean) {
+        if (!gyroAirMouseEngine.isGyroscopeAvailable) {
+            _uiState.update { it.copy(isAirMouseActive = false) }
+            return
+        }
+        if (active) {
+            val started = gyroAirMouseEngine.start(
+                sensitivityProvider = { _uiState.value.settings.gyroSensitivity },
+                onDelta = { dx, dy -> sendMouseMove(dx, dy) },
+            )
+            _uiState.update { it.copy(isAirMouseActive = started) }
+        } else {
+            gyroAirMouseEngine.stop()
+            _uiState.update { it.copy(isAirMouseActive = false) }
+        }
+    }
+
+    fun toggleAirMouse() {
+        setAirMouseActive(!_uiState.value.isAirMouseActive)
+    }
+
     fun tapKeyCode(keyCode: Int, modifiers: Int = HidConstants.MOD_NONE) {
         viewModelScope.launch {
             hidService?.sendKeyboardPress(keyCode = keyCode, modifiers = modifiers)
@@ -288,8 +314,9 @@ class RemoteViewModel(
     }
 
     fun releaseAllInputs() {
+        gyroAirMouseEngine.stop()
         activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
-        _uiState.update { it.copy(isDragLocked = false) }
+        _uiState.update { it.copy(isDragLocked = false, isAirMouseActive = false) }
         hidService?.releaseAllInputs()
     }
 
@@ -305,6 +332,9 @@ class RemoteViewModel(
             viewModelScope.launch {
                 settingsRepository.setLastHost(state.host)
             }
+        }
+        if (state !is ConnectionState.Connected) {
+            gyroAirMouseEngine.stop()
         }
         if (state is ConnectionState.Disconnected) {
             activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
@@ -342,6 +372,7 @@ class RemoteViewModel(
     }
 
     override fun onCleared() {
+        gyroAirMouseEngine.stop()
         hidService?.releaseAllInputs()
         serviceStateJob?.cancel()
         if (isServiceBound) {

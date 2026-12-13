@@ -47,6 +47,7 @@ import com.tutouch.app.ui.components.DevicePickerSheet
 import com.tutouch.app.ui.components.PermissionGate
 import com.tutouch.app.ui.screens.KeyboardScreen
 import com.tutouch.app.ui.screens.RemoteScreen
+import com.tutouch.app.ui.screens.SettingsScreen
 import com.tutouch.app.ui.screens.TouchpadScreen
 import com.tutouch.app.ui.theme.TuTouchTheme
 
@@ -176,19 +177,32 @@ private fun TuTouchAppShell(
                             touchpadSensitivity = uiState.settings.touchpadSensitivity,
                             scrollSensitivity = uiState.settings.scrollSensitivity,
                             isDragLocked = uiState.isDragLocked,
+                            hasGyroscope = uiState.hasGyroscope,
+                            isAirMouseActive = uiState.isAirMouseActive,
                             hapticsEnabled = uiState.settings.hapticFeedback,
                             onMouseMove = viewModel::sendMouseMove,
                             onMouseScroll = viewModel::sendMouseScroll,
                             onMouseClick = viewModel::clickMouseButton,
                             onMouseButtonChange = viewModel::setMouseButtonPressed,
                             onToggleDragLock = viewModel::toggleDragLock,
+                            onSetAirMouseActive = viewModel::setAirMouseActive,
+                            onToggleAirMouse = viewModel::toggleAirMouse,
                         )
                         TuTouchTab.KEYBOARD -> KeyboardScreen(
                             hapticsEnabled = uiState.settings.hapticFeedback,
                             onTapKey = viewModel::tapKeyCode,
                             onSendTextBatch = viewModel::sendTextBatch,
                         )
-                        TuTouchTab.SETTINGS -> TabPlaceholder("Settings")
+                        TuTouchTab.SETTINGS -> SettingsScreen(
+                            settings = uiState.settings,
+                            hasGyroscope = uiState.hasGyroscope,
+                            onTouchpadSensitivityChange = viewModel::setTouchpadSensitivity,
+                            onScrollSensitivityChange = viewModel::setScrollSensitivity,
+                            onGyroSensitivityChange = viewModel::setGyroSensitivity,
+                            onDefaultProfileChange = viewModel::setDefaultProfile,
+                            onAutoReconnectChange = viewModel::setAutoReconnect,
+                            onHapticFeedbackChange = viewModel::setHapticFeedback,
+                        )
                     }
                 }
             }
@@ -206,19 +220,5 @@ private fun TuTouchAppShell(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun TabPlaceholder(title: String) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

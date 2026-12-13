@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,12 +53,16 @@ fun TouchpadScreen(
     touchpadSensitivity: Float,
     scrollSensitivity: Float,
     isDragLocked: Boolean,
+    hasGyroscope: Boolean,
+    isAirMouseActive: Boolean,
     hapticsEnabled: Boolean,
     onMouseMove: (dx: Int, dy: Int) -> Unit,
     onMouseScroll: (wheel: Int) -> Unit,
     onMouseClick: (buttonMask: Int) -> Unit,
     onMouseButtonChange: (buttonMask: Int, pressed: Boolean) -> Unit,
     onToggleDragLock: () -> Unit,
+    onSetAirMouseActive: (Boolean) -> Unit,
+    onToggleAirMouse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -80,11 +85,11 @@ fun TouchpadScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Control bar above touchpad
+        // Control bar above touchpad (Drag Lock + Air Mouse Toggle / Hold)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
                 selected = isDragLocked,
@@ -95,7 +100,7 @@ fun TouchpadScreen(
                     onToggleDragLock()
                 },
                 label = {
-                    Text(text = if (isDragLocked) "Drag Lock On" else "Drag Lock")
+                    Text(text = if (isDragLocked) "Drag Lock" else "Drag")
                 },
                 leadingIcon = {
                     Icon(
@@ -106,17 +111,48 @@ fun TouchpadScreen(
                 },
             )
 
-            Text(
-                text = "Sens ${String.format("%.1f", touchpadSensitivity)}×",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            FilterChip(
+                selected = isAirMouseActive,
+                enabled = hasGyroscope,
+                onClick = {
+                    if (hapticsEnabled) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onToggleAirMouse()
+                },
+                label = {
+                    Text(
+                        text = when {
+                            !hasGyroscope -> "Air Mouse (No Gyro)"
+                            isAirMouseActive -> "Air Mouse On"
+                            else -> "Air Mouse"
+                        },
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.ScreenRotation,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
             )
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            if (hasGyroscope) {
+                HoldAirMousePill(
+                    active = isAirMouseActive,
+                    hapticsEnabled = hapticsEnabled,
+                    onHoldChange = onSetAirMouseActive,
+                )
+            }
         }
 
         // Main multi-touch trackpad surface
         val dotColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         val glowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-        val padBorderColor = if (isDragLocked) {
+        val padBorderColor = if (isDragLocked || isAirMouseActive) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.outlineVariant
@@ -243,19 +279,32 @@ fun TouchpadScreen(
                         .padding(bottom = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (isDragLocked) {
-                        Text(
-                            text = "Dragging with left button held",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    } else {
-                        Text(
-                            text = "1-finger move & tap · 2-finger scroll & right-click",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        )
+                    when {
+                        isAirMouseActive -> {
+                            Text(
+                                text = "Air Mouse active · Move phone to aim cursor",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+
+                        isDragLocked -> {
+                            Text(
+                                text = "Dragging with left button held",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+
+                        else -> {
+                            Text(
+                                text = "1-finger move & tap · 2-finger scroll & right-click",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            )
+                        }
                     }
                 }
             }
@@ -378,3 +427,65 @@ private fun MouseButtonPad(
 private const val TAP_MAX_DURATION_MS = 280L
 private const val POINTER_BASE_GAIN = 1.45f
 private const val SCROLL_BASE_GAIN = 0.08f
+
+@Composable
+private fun HoldAirMousePill(
+    active: Boolean,
+    hapticsEnabled: Boolean,
+    onHoldChange: (Boolean) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    var isHolding by remember { mutableStateOf(false) }
+    val latestHaptics by rememberUpdatedState(hapticsEnabled)
+    val latestOnHold by rememberUpdatedState(onHoldChange)
+
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = if (isHolding || active) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        border = BorderStroke(
+            1.dp,
+            if (isHolding || active) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
+        modifier = Modifier
+            .height(34.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    isHolding = true
+                    if (latestHaptics) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    latestOnHold(true)
+                    try {
+                        waitForUpOrCancellation()
+                    } finally {
+                        isHolding = false
+                        latestOnHold(false)
+                    }
+                }
+            },
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "Hold Aim",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isHolding || active) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+    }
+}
