@@ -1,5 +1,6 @@
 package com.tutouch.app.ui.components
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,6 +55,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -61,6 +64,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tutouch.app.hid.HidConstants
+import com.tutouch.app.hid.KeyCodeMapper
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlinx.coroutines.delay
 
@@ -68,6 +72,11 @@ private enum class KeyboardEntryMode(val label: String) {
     LIVE("Live"),
     BATCH("Batch"),
 }
+
+private data class ClipboardFeedback(
+    val message: String,
+    val isError: Boolean,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,12 +87,14 @@ fun KeyboardSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
 
     var mode by rememberSaveable { mutableStateOf(KeyboardEntryMode.LIVE) }
     var batchText by rememberSaveable { mutableStateOf("") }
     var lastSentPreview by rememberSaveable { mutableStateOf("") }
+    var clipboardFeedback by remember { mutableStateOf<ClipboardFeedback?>(null) }
     var liveFieldValue by remember {
         mutableStateOf(TextFieldValue(text = LIVE_ANCHOR, selection = TextRange(LIVE_ANCHOR.length)))
     }
@@ -92,6 +103,55 @@ fun KeyboardSheet(
         if (hapticsEnabled) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
+    }
+
+    fun pastePhoneClipboard() {
+        triggerHaptic()
+        val clipboardManager = context.getSystemService(ClipboardManager::class.java)
+        val rawText = clipboardManager
+            ?.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(context)
+            ?.toString()
+            .orEmpty()
+        val normalized = rawText.replace("\r\n", "\n")
+
+        if (normalized.isEmpty()) {
+            clipboardFeedback = ClipboardFeedback(
+                message = "Phone clipboard is empty.",
+                isError = true,
+            )
+            return
+        }
+
+        val wasTruncated = normalized.length > MAX_CLIPBOARD_PASTE_CHARS
+        val textToSend = if (wasTruncated) {
+            normalized.take(MAX_CLIPBOARD_PASTE_CHARS)
+        } else {
+            normalized
+        }
+        val strokes = KeyCodeMapper.mapText(textToSend)
+        if (strokes.isEmpty()) {
+            clipboardFeedback = ClipboardFeedback(
+                message = "Clipboard has no supported text characters to type.",
+                isError = true,
+            )
+            return
+        }
+
+        val skippedCount = textToSend.length - strokes.size
+        onSendTextBatch(textToSend)
+        val charLabel = if (strokes.size == 1) "character" else "characters"
+        lastSentPreview = "Clipboard (${strokes.size} $charLabel)"
+        clipboardFeedback = ClipboardFeedback(
+            message = when {
+                wasTruncated -> "Pasting first ${strokes.size} $charLabel (max $MAX_CLIPBOARD_PASTE_CHARS)."
+                skippedCount > 0 -> "Pasting ${strokes.size} $charLabel ($skippedCount unsupported skipped)."
+                else -> "Pasting ${strokes.size} $charLabel to connected device."
+            },
+            isError = false,
+        )
     }
 
     LaunchedEffect(mode) {
@@ -288,6 +348,59 @@ fun KeyboardSheet(
                 }
             }
 
+            // One-tap phone clipboard paste (available in both Live and Batch modes)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(
+                    onClick = ::pastePhoneClipboard,
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentPaste,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Paste Clipboard",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                clipboardFeedback?.let { feedback ->
+                    Text(
+                        text = feedback.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (feedback.isError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.secondary
+                        },
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             // Quick utility keys row 1
@@ -458,3 +571,4 @@ private fun SheetKeycap(
 }
 
 private const val LIVE_ANCHOR = "\u200B"
+private const val MAX_CLIPBOARD_PASTE_CHARS = 500

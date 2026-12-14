@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class RemoteUiState(
     val connectionState: ConnectionState = ConnectionState.Initializing,
@@ -67,6 +69,8 @@ class RemoteViewModel(
     private var hasAttemptedAutoReconnect = false
     private var userInitiatedDisconnect = false
     private var activeMouseButtons: Int = HidConstants.MOUSE_BUTTON_NONE
+    private val keyboardBatchMutex = Mutex()
+    private val activeBatchJobs = mutableSetOf<Job>()
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -175,6 +179,7 @@ class RemoteViewModel(
 
     fun disconnect() {
         userInitiatedDisconnect = true
+        cancelActiveTextBatches()
         gyroAirMouseEngine.stop()
         activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
         _uiState.update { it.copy(isDragLocked = false, isAirMouseActive = false) }
@@ -337,23 +342,44 @@ class RemoteViewModel(
     }
 
     fun sendTextBatch(text: String) {
-        val strokes = KeyCodeMapper.mapText(text)
+        val normalized = text.replace("\r\n", "\n")
+        val strokes = KeyCodeMapper.mapText(normalized)
         if (strokes.isEmpty()) return
-        viewModelScope.launch {
-            strokes.forEach { stroke ->
-                hidService?.sendKeyboardPress(stroke.keyCode, stroke.modifiers)
-                delay(BATCH_KEY_HOLD_MS)
-                hidService?.sendKeyboardRelease()
-                delay(BATCH_KEY_GAP_MS)
+
+        val isLongBatch = strokes.size > LONG_BATCH_THRESHOLD
+        val holdMs = if (isLongBatch) LONG_BATCH_KEY_HOLD_MS else BATCH_KEY_HOLD_MS
+        val gapMs = if (isLongBatch) LONG_BATCH_KEY_GAP_MS else BATCH_KEY_GAP_MS
+
+        lateinit var job: Job
+        job = viewModelScope.launch {
+            keyboardBatchMutex.withLock {
+                try {
+                    strokes.forEach { stroke ->
+                        hidService?.sendKeyboardPress(stroke.keyCode, stroke.modifiers)
+                        delay(holdMs)
+                        hidService?.sendKeyboardRelease()
+                        delay(gapMs)
+                    }
+                } finally {
+                    hidService?.sendKeyboardRelease()
+                }
             }
         }
+        activeBatchJobs.add(job)
+        job.invokeOnCompletion { activeBatchJobs.remove(job) }
     }
 
     fun releaseAllInputs() {
+        cancelActiveTextBatches()
         gyroAirMouseEngine.stop()
         activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
         _uiState.update { it.copy(isDragLocked = false, isAirMouseActive = false) }
         hidService?.releaseAllInputs()
+    }
+
+    private fun cancelActiveTextBatches() {
+        activeBatchJobs.toList().forEach { it.cancel() }
+        activeBatchJobs.clear()
     }
 
     private fun effectiveMouseButtons(): Int =
@@ -408,6 +434,7 @@ class RemoteViewModel(
     }
 
     override fun onCleared() {
+        cancelActiveTextBatches()
         gyroAirMouseEngine.stop()
         hidService?.releaseAllInputs()
         serviceStateJob?.cancel()
@@ -427,5 +454,8 @@ class RemoteViewModel(
         private const val MOUSE_CLICK_HOLD_MS = 32L
         private const val BATCH_KEY_HOLD_MS = 18L
         private const val BATCH_KEY_GAP_MS = 16L
+        private const val LONG_BATCH_THRESHOLD = 20
+        private const val LONG_BATCH_KEY_HOLD_MS = 22L
+        private const val LONG_BATCH_KEY_GAP_MS = 24L
     }
 }
