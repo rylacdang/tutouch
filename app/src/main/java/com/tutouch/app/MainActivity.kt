@@ -2,6 +2,7 @@ package com.tutouch.app
 
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -83,33 +84,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val volumeAction = when (event.keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> RemoteAction.VOLUME_UP
-            KeyEvent.KEYCODE_VOLUME_DOWN -> RemoteAction.VOLUME_DOWN
-            else -> null
-        }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val volumeAction = volumeActionForKeyCode(keyCode)
         if (volumeAction != null) {
-            if (event.action == KeyEvent.ACTION_UP && consumedHardwareVolumeKeyCode == event.keyCode) {
-                consumedHardwareVolumeKeyCode = null
-                return true
-            }
             val state = viewModel.uiState.value
             if (state.isConnected && state.settings.hardwareVolumeKeys) {
-                if (event.action == KeyEvent.ACTION_DOWN) {
-                    consumedHardwareVolumeKeyCode = event.keyCode
-                    val now = event.eventTime
-                    if (event.repeatCount == 0 ||
-                        now - lastHardwareVolumeEventMs >= HARDWARE_VOLUME_REPEAT_INTERVAL_MS
-                    ) {
-                        lastHardwareVolumeEventMs = now
-                        viewModel.tapRemoteAction(volumeAction)
-                    }
-                    return true
+                consumedHardwareVolumeKeyCode = keyCode
+                val now = event?.eventTime ?: SystemClock.uptimeMillis()
+                val repeatCount = event?.repeatCount ?: 0
+                if (repeatCount == 0 ||
+                    now - lastHardwareVolumeEventMs >= HARDWARE_VOLUME_REPEAT_INTERVAL_MS
+                ) {
+                    lastHardwareVolumeEventMs = now
+                    viewModel.tapRemoteAction(volumeAction)
                 }
+                return true
             }
         }
-        return super.dispatchKeyEvent(event)
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (volumeActionForKeyCode(keyCode) != null && consumedHardwareVolumeKeyCode == keyCode) {
+            consumedHardwareVolumeKeyCode = null
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun volumeActionForKeyCode(keyCode: Int): RemoteAction? = when (keyCode) {
+        KeyEvent.KEYCODE_VOLUME_UP -> RemoteAction.VOLUME_UP
+        KeyEvent.KEYCODE_VOLUME_DOWN -> RemoteAction.VOLUME_DOWN
+        else -> null
     }
 
     companion object {
