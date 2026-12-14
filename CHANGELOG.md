@@ -4,9 +4,9 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
-## [Unreleased]
+## [1.1.0] — 2026-12-14
 
-Planned for **v1.1.0** (`versionCode = 2`) — pending physical on-device verification before tagging.
+Daily living-room ergonomics update (`versionCode = 2`) — eyes-free hardware volume control, instant phone clipboard paste, screen-awake handling, per-host mode memory, and reverse two-finger scroll.
 
 ### Added
 - **Hardware Volume Keys → TV/PC Volume:** Use your phone's physical Volume + / − buttons to control volume on the connected TV or PC eyes-free (automatically following the active host profile, such as `F9`/`F10` on Samsung Tizen or Consumer Audio elsewhere) and falling back to normal phone audio when disconnected or disabled in Settings.
@@ -14,6 +14,7 @@ Planned for **v1.1.0** (`versionCode = 2`) — pending physical on-device verifi
 - **Keep Screen Awake While Connected:** Keeps the phone display awake during active Bluetooth HID sessions and clears the flag automatically on disconnect, app backgrounding, or when toggled off in Settings.
 - **Per-Host Mode Memory (`D-Pad` ↔ `Touchpad`):** Automatically opens **Touchpad** for Desktop hosts and **D-Pad** for TV hosts, while remembering manual mode switches per Bluetooth MAC address.
 - **Reverse Two-Finger Scroll Toggle:** Flip two-finger vertical scroll direction in **Settings → Pointer & motion** to match TV browsers, Windows, or macOS scrolling preferences.
+- **Developer Attribution in Settings:** Added a subtle `Built by @rylacdang ↗` link in the Settings footer opening the GitHub profile.
 
 ### Changed
 - Settings footer now reads the installed app version dynamically from `PackageManager` instead of a hardcoded version string.
