@@ -2,6 +2,7 @@ package com.tutouch.app
 
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -31,6 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tutouch.app.bluetooth.ConnectionState
 import com.tutouch.app.data.ControllerMode
+import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.ui.RemoteViewModel
 import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
@@ -42,6 +44,8 @@ import com.tutouch.app.ui.theme.TuTouchTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: RemoteViewModel by viewModels()
+    private var lastHardwareVolumeEventMs: Long = 0L
+    private var consumedHardwareVolumeKeyCode: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,6 +58,44 @@ class MainActivity : ComponentActivity() {
                 TuTouchAppShell(viewModel = viewModel)
             }
         }
+    }
+
+    override fun onPause() {
+        consumedHardwareVolumeKeyCode = null
+        super.onPause()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volumeAction = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> RemoteAction.VOLUME_UP
+            KeyEvent.KEYCODE_VOLUME_DOWN -> RemoteAction.VOLUME_DOWN
+            else -> null
+        }
+        if (volumeAction != null) {
+            if (event.action == KeyEvent.ACTION_UP && consumedHardwareVolumeKeyCode == event.keyCode) {
+                consumedHardwareVolumeKeyCode = null
+                return true
+            }
+            val state = viewModel.uiState.value
+            if (state.isConnected && state.settings.hardwareVolumeKeys) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    consumedHardwareVolumeKeyCode = event.keyCode
+                    val now = event.eventTime
+                    if (event.repeatCount == 0 ||
+                        now - lastHardwareVolumeEventMs >= HARDWARE_VOLUME_REPEAT_INTERVAL_MS
+                    ) {
+                        lastHardwareVolumeEventMs = now
+                        viewModel.tapRemoteAction(volumeAction)
+                    }
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    companion object {
+        private const val HARDWARE_VOLUME_REPEAT_INTERVAL_MS = 95L
     }
 }
 
@@ -114,6 +156,7 @@ private fun TuTouchAppShell(
                         onGyroSensitivityChange = viewModel::setGyroSensitivity,
                         onDefaultProfileChange = viewModel::setDefaultProfile,
                         onAutoReconnectChange = viewModel::setAutoReconnect,
+                        onHardwareVolumeKeysChange = viewModel::setHardwareVolumeKeys,
                         onHapticFeedbackChange = viewModel::setHapticFeedback,
                         onBack = { isSettingsOpen = false },
                     )

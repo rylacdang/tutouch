@@ -55,6 +55,7 @@ fun SettingsScreen(
     onGyroSensitivityChange: (Float) -> Unit,
     onDefaultProfileChange: (HostProfile) -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
+    onHardwareVolumeKeysChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -175,6 +176,12 @@ fun SettingsScreen(
                 subtitle = "Reconnect automatically when opening TuTouch.",
                 checked = settings.autoReconnect,
                 onCheckedChange = onAutoReconnectChange,
+            )
+            ToggleRow(
+                title = "Use phone volume buttons for TV/PC",
+                subtitle = "Adjust connected host volume with the side buttons. Controls phone audio when disconnected.",
+                checked = settings.hardwareVolumeKeys,
+                onCheckedChange = onHardwareVolumeKeysChange,
             )
             ToggleRow(
                 title = "Haptic feedback",
