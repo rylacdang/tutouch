@@ -3,6 +3,7 @@ package com.tutouch.app
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -55,14 +56,32 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             TuTouchTheme {
-                TuTouchAppShell(viewModel = viewModel)
+                TuTouchAppShell(
+                    viewModel = viewModel,
+                    onKeepScreenAwakeChange = ::setKeepScreenAwake,
+                )
             }
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        val state = viewModel.uiState.value
+        setKeepScreenAwake(state.isConnected && state.settings.keepScreenAwake)
+    }
+
     override fun onPause() {
         consumedHardwareVolumeKeyCode = null
+        setKeepScreenAwake(false)
         super.onPause()
+    }
+
+    private fun setKeepScreenAwake(enabled: Boolean) {
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -102,6 +121,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TuTouchAppShell(
     viewModel: RemoteViewModel,
+    onKeepScreenAwakeChange: (Boolean) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -111,6 +131,14 @@ private fun TuTouchAppShell(
     var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
 
     val unsupportedMessage = (uiState.connectionState as? ConnectionState.Unsupported)?.reason
+    val keepScreenAwakeActive = uiState.isConnected && uiState.settings.keepScreenAwake
+
+    DisposableEffect(keepScreenAwakeActive) {
+        onKeepScreenAwakeChange(keepScreenAwakeActive)
+        onDispose {
+            onKeepScreenAwakeChange(false)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -157,6 +185,7 @@ private fun TuTouchAppShell(
                         onDefaultProfileChange = viewModel::setDefaultProfile,
                         onAutoReconnectChange = viewModel::setAutoReconnect,
                         onHardwareVolumeKeysChange = viewModel::setHardwareVolumeKeys,
+                        onKeepScreenAwakeChange = viewModel::setKeepScreenAwake,
                         onHapticFeedbackChange = viewModel::setHapticFeedback,
                         onBack = { isSettingsOpen = false },
                     )

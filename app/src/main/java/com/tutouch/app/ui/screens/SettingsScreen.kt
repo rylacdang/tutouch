@@ -56,6 +56,7 @@ fun SettingsScreen(
     onDefaultProfileChange: (HostProfile) -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
     onHardwareVolumeKeysChange: (Boolean) -> Unit,
+    onKeepScreenAwakeChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -182,6 +183,12 @@ fun SettingsScreen(
                 subtitle = "Adjust connected host volume with the side buttons. Controls phone audio when disconnected.",
                 checked = settings.hardwareVolumeKeys,
                 onCheckedChange = onHardwareVolumeKeysChange,
+            )
+            ToggleRow(
+                title = "Keep screen awake while connected",
+                subtitle = "Prevents the screen from dimming or locking during active remote sessions.",
+                checked = settings.keepScreenAwake,
+                onCheckedChange = onKeepScreenAwakeChange,
             )
             ToggleRow(
                 title = "Haptic feedback",
