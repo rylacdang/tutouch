@@ -52,6 +52,7 @@ fun SettingsScreen(
     hasGyroscope: Boolean,
     onTouchpadSensitivityChange: (Float) -> Unit,
     onScrollSensitivityChange: (Float) -> Unit,
+    onReverseScrollChange: (Boolean) -> Unit,
     onGyroSensitivityChange: (Float) -> Unit,
     onDefaultProfileChange: (HostProfile) -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
@@ -129,6 +130,12 @@ fun SettingsScreen(
                 valueRange = 0.5f..4.0f,
                 enabled = hasGyroscope,
                 onValueChange = onGyroSensitivityChange,
+            )
+            ToggleRow(
+                title = "Reverse two-finger scroll",
+                subtitle = "Flip vertical scroll direction to match your TV, Windows, or macOS preference.",
+                checked = settings.reverseScroll,
+                onCheckedChange = onReverseScrollChange,
             )
 
             Spacer(modifier = Modifier.height(8.dp))

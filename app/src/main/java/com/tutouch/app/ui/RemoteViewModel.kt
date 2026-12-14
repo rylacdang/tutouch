@@ -34,6 +34,7 @@ data class RemoteUiState(
     val bondedHosts: List<BondedHost> = emptyList(),
     val settings: UserSettings = UserSettings(),
     val activeProfile: HostProfile = HostProfile.UNIVERSAL,
+    val controllerMode: ControllerMode = ControllerMode.DPAD,
     val isDevicePickerOpen: Boolean = false,
     val isDragLocked: Boolean = false,
     val isAirMouseActive: Boolean = false,
@@ -69,6 +70,8 @@ class RemoteViewModel(
     private var hasAttemptedAutoReconnect = false
     private var userInitiatedDisconnect = false
     private var activeMouseButtons: Int = HidConstants.MOUSE_BUTTON_NONE
+    private var syncedModeHostAddress: String? = null
+    private var hasManualModeSelection: Boolean = false
     private val keyboardBatchMutex = Mutex()
     private val activeBatchJobs = mutableSetOf<Job>()
 
@@ -101,9 +104,23 @@ class RemoteViewModel(
         viewModelScope.launch {
             settingsRepository.settingsFlow.collect { settings ->
                 _uiState.update { current ->
+                    val host = current.activeHost
+                    val resolvedProfile = settings.resolveProfile(host)
+                    val nextMode = if (host != null) {
+                        val hostMac = host.address.uppercase()
+                        if (!hasManualModeSelection || syncedModeHostAddress != hostMac) {
+                            syncedModeHostAddress = hostMac
+                            settings.resolvePreferredMode(host, resolvedProfile)
+                        } else {
+                            current.controllerMode
+                        }
+                    } else {
+                        current.controllerMode
+                    }
                     current.copy(
                         settings = settings,
-                        activeProfile = settings.resolveProfile(current.activeHost),
+                        activeProfile = resolvedProfile,
+                        controllerMode = nextMode,
                     )
                 }
             }
@@ -151,12 +168,19 @@ class RemoteViewModel(
     fun connectToHost(host: BondedHost) {
         userInitiatedDisconnect = false
         hasAttemptedAutoReconnect = true
+        val hostMac = host.address.uppercase()
+        if (syncedModeHostAddress != hostMac) {
+            syncedModeHostAddress = hostMac
+            hasManualModeSelection = false
+        }
         viewModelScope.launch {
             settingsRepository.setLastHost(host)
         }
         _uiState.update { current ->
+            val resolvedProfile = current.settings.resolveProfile(host)
             current.copy(
-                activeProfile = current.settings.resolveProfile(host),
+                activeProfile = resolvedProfile,
+                controllerMode = current.settings.resolvePreferredMode(host, resolvedProfile),
                 isDevicePickerOpen = false,
             )
         }
@@ -252,6 +276,20 @@ class RemoteViewModel(
         }
     }
 
+    fun selectControllerMode(mode: ControllerMode) {
+        val current = _uiState.value
+        if (current.controllerMode == mode) return
+
+        releaseAllInputs()
+        val host = current.activeHost
+        hasManualModeSelection = true
+        syncedModeHostAddress = host?.address?.uppercase()
+        _uiState.update { it.copy(controllerMode = mode) }
+        if (host != null) {
+            setHostMode(host.address, mode)
+        }
+    }
+
     fun sendRemoteActionDown(action: RemoteAction) {
         val command = _uiState.value.activeProfile.mapAction(action)
         hidService?.sendHidCommandDown(command)
@@ -279,8 +317,9 @@ class RemoteViewModel(
 
     fun sendMouseScroll(wheel: Int) {
         if (wheel == 0) return
+        val adjustedWheel = _uiState.value.settings.applyScrollDirection(wheel)
         val buttons = effectiveMouseButtons()
-        hidService?.sendMouseReport(buttons = buttons, dx = 0, dy = 0, wheel = wheel)
+        hidService?.sendMouseReport(buttons = buttons, dx = 0, dy = 0, wheel = adjustedWheel)
     }
 
     fun setMouseButtonPressed(buttonMask: Int, pressed: Boolean) {
@@ -408,9 +447,25 @@ class RemoteViewModel(
                 is ConnectionState.Connecting -> state.host
                 else -> null
             }
+            val resolvedProfile = current.settings.resolveProfile(host)
+            val nextMode = if (host != null) {
+                val hostMac = host.address.uppercase()
+                if (syncedModeHostAddress != hostMac) {
+                    syncedModeHostAddress = hostMac
+                    hasManualModeSelection = false
+                    current.settings.resolvePreferredMode(host, resolvedProfile)
+                } else {
+                    current.controllerMode
+                }
+            } else {
+                syncedModeHostAddress = null
+                hasManualModeSelection = false
+                current.controllerMode
+            }
             current.copy(
                 connectionState = state,
-                activeProfile = current.settings.resolveProfile(host),
+                activeProfile = resolvedProfile,
+                controllerMode = nextMode,
                 isDragLocked = if (state is ConnectionState.Connected) current.isDragLocked else false,
                 isAirMouseActive = if (state is ConnectionState.Connected) current.isAirMouseActive else false,
             )

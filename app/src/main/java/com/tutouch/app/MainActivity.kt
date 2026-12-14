@@ -32,7 +32,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tutouch.app.bluetooth.ConnectionState
-import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.ui.RemoteViewModel
 import com.tutouch.app.ui.components.ConnectionBanner
@@ -126,7 +125,6 @@ private fun TuTouchAppShell(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var controllerMode by rememberSaveable { mutableStateOf(ControllerMode.DPAD) }
     var isKeyboardOpen by rememberSaveable { mutableStateOf(false) }
     var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -181,6 +179,7 @@ private fun TuTouchAppShell(
                         hasGyroscope = uiState.hasGyroscope,
                         onTouchpadSensitivityChange = viewModel::setTouchpadSensitivity,
                         onScrollSensitivityChange = viewModel::setScrollSensitivity,
+                        onReverseScrollChange = viewModel::setReverseScroll,
                         onGyroSensitivityChange = viewModel::setGyroSensitivity,
                         onDefaultProfileChange = viewModel::setDefaultProfile,
                         onAutoReconnectChange = viewModel::setAutoReconnect,
@@ -210,7 +209,7 @@ private fun TuTouchAppShell(
                         )
 
                         ControllerScreen(
-                            mode = controllerMode,
+                            mode = uiState.controllerMode,
                             activeProfile = uiState.activeProfile,
                             touchpadSensitivity = uiState.settings.touchpadSensitivity,
                             scrollSensitivity = uiState.settings.scrollSensitivity,
@@ -218,12 +217,7 @@ private fun TuTouchAppShell(
                             hasGyroscope = uiState.hasGyroscope,
                             isAirMouseActive = uiState.isAirMouseActive,
                             hapticsEnabled = uiState.settings.hapticFeedback,
-                            onModeChange = { next ->
-                                if (controllerMode != next) {
-                                    viewModel.releaseAllInputs()
-                                    controllerMode = next
-                                }
-                            },
+                            onModeChange = viewModel::selectControllerMode,
                             onOpenKeyboard = {
                                 viewModel.releaseAllInputs()
                                 isKeyboardOpen = true
