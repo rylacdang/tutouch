@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.RemoteAction
@@ -81,11 +82,6 @@ import com.tutouch.app.ui.components.TactileHoldKey
 import com.tutouch.app.ui.components.TactileMomentaryKey
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlin.math.abs
-
-enum class ControllerMode(val label: String) {
-    DPAD("D-Pad"),
-    TRACKPAD("Touchpad"),
-}
 
 /**
  * Single unified remote surface designed for effortless one-handed & elder-friendly control:

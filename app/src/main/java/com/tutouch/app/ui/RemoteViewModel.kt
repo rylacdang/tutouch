@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.tutouch.app.bluetooth.BluetoothHidService
 import com.tutouch.app.bluetooth.BondedHost
 import com.tutouch.app.bluetooth.ConnectionState
+import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.data.SettingsRepository
 import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HidConstants
@@ -219,6 +220,30 @@ class RemoteViewModel(
     fun setHapticFeedback(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setHapticFeedback(enabled)
+        }
+    }
+
+    fun setHardwareVolumeKeys(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHardwareVolumeKeys(enabled)
+        }
+    }
+
+    fun setKeepScreenAwake(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setKeepScreenAwake(enabled)
+        }
+    }
+
+    fun setReverseScroll(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setReverseScroll(enabled)
+        }
+    }
+
+    fun setHostMode(address: String, mode: ControllerMode) {
+        viewModelScope.launch {
+            settingsRepository.setHostMode(address, mode)
         }
     }
 

@@ -17,16 +17,32 @@ private val Context.tuTouchDataStore: DataStore<Preferences> by preferencesDataS
     name = "tutouch_settings",
 )
 
+enum class ControllerMode(
+    val id: String,
+    val label: String,
+) {
+    DPAD(id = "dpad", label = "D-Pad"),
+    TRACKPAD(id = "trackpad", label = "Touchpad");
+
+    companion object {
+        fun fromId(id: String?): ControllerMode? = entries.firstOrNull { it.id == id }
+    }
+}
+
 data class UserSettings(
     val lastHostAddress: String? = null,
     val lastHostName: String? = null,
     val defaultProfile: HostProfile = HostProfile.UNIVERSAL,
     val hostProfiles: Map<String, HostProfile> = emptyMap(),
+    val hostModes: Map<String, ControllerMode> = emptyMap(),
     val touchpadSensitivity: Float = 1.6f,
     val scrollSensitivity: Float = 1.0f,
     val gyroSensitivity: Float = 1.5f,
     val autoReconnect: Boolean = true,
     val hapticFeedback: Boolean = true,
+    val hardwareVolumeKeys: Boolean = true,
+    val keepScreenAwake: Boolean = true,
+    val reverseScroll: Boolean = false,
 ) {
     fun resolveProfile(host: BondedHost?): HostProfile {
         if (host == null) return defaultProfile
@@ -36,6 +52,24 @@ data class UserSettings(
         val detected = HostProfile.detectFromDeviceName(host.name)
         return if (detected != HostProfile.UNIVERSAL) detected else defaultProfile
     }
+
+    fun resolvePreferredMode(
+        host: BondedHost?,
+        profile: HostProfile = resolveProfile(host),
+    ): ControllerMode {
+        if (host != null) {
+            val normalizedMac = host.address.uppercase()
+            hostModes[normalizedMac]?.let { return it }
+        }
+        return if (profile == HostProfile.DESKTOP) {
+            ControllerMode.TRACKPAD
+        } else {
+            ControllerMode.DPAD
+        }
+    }
+
+    fun applyScrollDirection(wheel: Int): Int =
+        if (reverseScroll) -wheel else wheel
 }
 
 class SettingsRepository(
@@ -55,16 +89,31 @@ class SettingsRepository(
             }
         }
 
+        val perHostModes = buildMap {
+            prefs.asMap().forEach { (key, value) ->
+                if (key.name.startsWith(HOST_MODE_PREFIX) && value is String) {
+                    val mac = key.name.removePrefix(HOST_MODE_PREFIX)
+                    ControllerMode.fromId(value)?.let { mode ->
+                        put(mac, mode)
+                    }
+                }
+            }
+        }
+
         UserSettings(
             lastHostAddress = prefs[KEY_LAST_HOST_ADDRESS],
             lastHostName = prefs[KEY_LAST_HOST_NAME],
             defaultProfile = HostProfile.fromId(prefs[KEY_DEFAULT_PROFILE]) ?: HostProfile.UNIVERSAL,
             hostProfiles = perHostProfiles,
+            hostModes = perHostModes,
             touchpadSensitivity = (prefs[KEY_TOUCHPAD_SENSITIVITY] ?: 1.6f).coerceIn(0.5f, 4.0f),
             scrollSensitivity = (prefs[KEY_SCROLL_SENSITIVITY] ?: 1.0f).coerceIn(0.5f, 3.0f),
             gyroSensitivity = (prefs[KEY_GYRO_SENSITIVITY] ?: 1.5f).coerceIn(0.5f, 4.0f),
             autoReconnect = prefs[KEY_AUTO_RECONNECT] ?: true,
             hapticFeedback = prefs[KEY_HAPTIC_FEEDBACK] ?: true,
+            hardwareVolumeKeys = prefs[KEY_HARDWARE_VOLUME_KEYS] ?: true,
+            keepScreenAwake = prefs[KEY_KEEP_SCREEN_AWAKE] ?: true,
+            reverseScroll = prefs[KEY_REVERSE_SCROLL] ?: false,
         )
     }
 
@@ -79,6 +128,13 @@ class SettingsRepository(
         val key = stringPreferencesKey(HOST_PROFILE_PREFIX + address.uppercase())
         dataStore.edit { prefs ->
             prefs[key] = profile.id
+        }
+    }
+
+    suspend fun setHostMode(address: String, mode: ControllerMode) {
+        val key = stringPreferencesKey(HOST_MODE_PREFIX + address.uppercase())
+        dataStore.edit { prefs ->
+            prefs[key] = mode.id
         }
     }
 
@@ -118,8 +174,27 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setHardwareVolumeKeys(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_HARDWARE_VOLUME_KEYS] = enabled
+        }
+    }
+
+    suspend fun setKeepScreenAwake(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_KEEP_SCREEN_AWAKE] = enabled
+        }
+    }
+
+    suspend fun setReverseScroll(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_REVERSE_SCROLL] = enabled
+        }
+    }
+
     companion object {
         private const val HOST_PROFILE_PREFIX = "host_profile_"
+        private const val HOST_MODE_PREFIX = "host_mode_"
         private val KEY_LAST_HOST_ADDRESS = stringPreferencesKey("last_host_address")
         private val KEY_LAST_HOST_NAME = stringPreferencesKey("last_host_name")
         private val KEY_DEFAULT_PROFILE = stringPreferencesKey("default_profile")
@@ -128,5 +203,8 @@ class SettingsRepository(
         private val KEY_GYRO_SENSITIVITY = floatPreferencesKey("gyro_sensitivity")
         private val KEY_AUTO_RECONNECT = booleanPreferencesKey("auto_reconnect")
         private val KEY_HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
+        private val KEY_HARDWARE_VOLUME_KEYS = booleanPreferencesKey("hardware_volume_keys")
+        private val KEY_KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
+        private val KEY_REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")
     }
 }

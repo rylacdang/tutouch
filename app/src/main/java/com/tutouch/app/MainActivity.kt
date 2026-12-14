@@ -30,12 +30,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tutouch.app.bluetooth.ConnectionState
+import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.ui.RemoteViewModel
 import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
 import com.tutouch.app.ui.components.KeyboardSheet
 import com.tutouch.app.ui.components.PermissionGate
-import com.tutouch.app.ui.screens.ControllerMode
 import com.tutouch.app.ui.screens.ControllerScreen
 import com.tutouch.app.ui.screens.SettingsScreen
 import com.tutouch.app.ui.theme.TuTouchTheme
