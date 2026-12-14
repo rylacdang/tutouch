@@ -4,6 +4,22 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
+## [Unreleased]
+
+Planned for **v1.1.0** (`versionCode = 2`) — pending physical on-device verification before tagging.
+
+### Added
+- **Hardware Volume Keys → TV/PC Volume:** Use your phone's physical Volume + / − buttons to control volume on the connected TV or PC eyes-free (automatically following the active host profile, such as `F9`/`F10` on Samsung Tizen or Consumer Audio elsewhere) and falling back to normal phone audio when disconnected or disabled in Settings.
+- **One-Tap "Paste Clipboard" in Wireless Keyboard:** Send text copied on your phone straight to the connected TV or PC from either Live or Batch keyboard modes, with inline status feedback and safe HID pacing for longer strings.
+- **Keep Screen Awake While Connected:** Keeps the phone display awake during active Bluetooth HID sessions and clears the flag automatically on disconnect, app backgrounding, or when toggled off in Settings.
+- **Per-Host Mode Memory (`D-Pad` ↔ `Touchpad`):** Automatically opens **Touchpad** for Desktop hosts and **D-Pad** for TV hosts, while remembering manual mode switches per Bluetooth MAC address.
+- **Reverse Two-Finger Scroll Toggle:** Flip two-finger vertical scroll direction in **Settings → Pointer & motion** to match TV browsers, Windows, or macOS scrolling preferences.
+
+### Changed
+- Settings footer now reads the installed app version dynamically from `PackageManager` instead of a hardcoded version string.
+
+---
+
 ## [1.0.0] — 2026-12-13
 
 Ad-free native Android Bluetooth HID remote, multi-touch trackpad, air mouse, and wireless keyboard for **Android 9+ (API 28+)**—with zero companion app required on the TV or PC.

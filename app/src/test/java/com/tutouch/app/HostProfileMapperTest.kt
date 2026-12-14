@@ -1,6 +1,7 @@
 package com.tutouch.app
 
 import com.tutouch.app.bluetooth.BondedHost
+import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HidCommand
 import com.tutouch.app.hid.HidConstants
@@ -141,5 +142,58 @@ class HostProfileMapperTest {
             HostProfile.SAMSUNG_TIZEN,
             UserSettings().resolveProfile(samsungHost),
         )
+    }
+
+    @Test
+    fun controllerModeFromIdResolvesKnownModesAndRejectsUnknown() {
+        ControllerMode.entries.forEach { mode ->
+            assertEquals(mode, ControllerMode.fromId(mode.id))
+        }
+        assertNull(ControllerMode.fromId("airmouse"))
+        assertNull(ControllerMode.fromId(null))
+    }
+
+    @Test
+    fun preferredModeDefaultsToTrackpadForDesktopAndDPadForTvs() {
+        val desktopHost = BondedHost(address = "11:22:33:44:55:aa", name = "DESKTOP-RYAN")
+        val samsungTv = BondedHost(address = "11:22:33:44:55:bb", name = "Samsung AU7000 55")
+        val lgTv = BondedHost(address = "11:22:33:44:55:cc", name = "[LG] webOS TV")
+        val universalBox = BondedHost(address = "11:22:33:44:55:dd", name = "Google TV Streamer")
+
+        val defaults = UserSettings()
+        assertEquals(ControllerMode.TRACKPAD, defaults.resolvePreferredMode(desktopHost))
+        assertEquals(ControllerMode.DPAD, defaults.resolvePreferredMode(samsungTv))
+        assertEquals(ControllerMode.DPAD, defaults.resolvePreferredMode(lgTv))
+        assertEquals(ControllerMode.DPAD, defaults.resolvePreferredMode(universalBox))
+        assertEquals(ControllerMode.DPAD, defaults.resolvePreferredMode(null))
+    }
+
+    @Test
+    fun preferredModeRespectsSavedPerMacOverrideCaseInsensitively() {
+        val desktopHost = BondedHost(address = "aa:bb:cc:dd:ee:10", name = "MacBook Pro")
+        val samsungTv = BondedHost(address = "aa:bb:cc:dd:ee:20", name = "Samsung QLED")
+
+        val settings = UserSettings(
+            hostModes = mapOf(
+                "AA:BB:CC:DD:EE:10" to ControllerMode.DPAD,
+                "AA:BB:CC:DD:EE:20" to ControllerMode.TRACKPAD,
+            ),
+        )
+
+        assertEquals(ControllerMode.DPAD, settings.resolvePreferredMode(desktopHost))
+        assertEquals(ControllerMode.TRACKPAD, settings.resolvePreferredMode(samsungTv))
+    }
+
+    @Test
+    fun scrollDirectionInvertsWheelOnlyWhenReverseScrollEnabled() {
+        val standard = UserSettings(reverseScroll = false)
+        assertEquals(3, standard.applyScrollDirection(3))
+        assertEquals(-4, standard.applyScrollDirection(-4))
+        assertEquals(0, standard.applyScrollDirection(0))
+
+        val reversed = UserSettings(reverseScroll = true)
+        assertEquals(-3, reversed.applyScrollDirection(3))
+        assertEquals(4, reversed.applyScrollDirection(-4))
+        assertEquals(0, reversed.applyScrollDirection(0))
     }
 }
