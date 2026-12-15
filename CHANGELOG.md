@@ -4,6 +4,19 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
+## [Unreleased]
+
+Planned for **v1.2.0** (`versionCode = 3`) — pending physical on-device verification before tagging.
+
+### Added
+- **Voice-to-TV Typing (Dictation):** Added a **Dictate** microphone button inside **Keyboard** using Android's native speech recognizer (`RecognizerIntent`) with zero extra microphone permissions—auto-typing spoken phrases in Live mode or inserting them for review in Batch mode.
+- **Big-Button Numpad Mode:** Added **Numpad** alongside **Live** and **Batch** inside **Keyboard** with large 58dp high-contrast `0–9`, Backspace, and Enter keys for effortless TV channel, PIN, and numeric password entry.
+- **Notification Remote Controls & Android Quick Settings Tile:** Added **Play/Pause** and **Mute** quick buttons (honoring the connected host's profile, including Samsung Tizen `F8` mute) to the active connection notification with a Settings toggle, plus a **TuTouch** Quick Settings tile for 1-tap connect/disconnect from anywhere.
+- **Trackpad Pointer Acceleration & Pinch-to-Zoom:** Added an optional velocity-based pointer acceleration curve (steady micro-movements + fast wide-screen swipes) and 2-finger pinch-to-zoom (`Ctrl + Scroll`) with clean scroll/pinch gesture separation and zero HID descriptor changes.
+- **Guarded Host Power, Search & PC Shortcuts:** Added a confirmation-protected **Power / Sleep** (`CONSUMER_POWER`) button for the connected host in the Device Picker, a profile-aware **Search** key (`CONSUMER_AC_SEARCH` on TVs, `Ctrl+F` on Desktop), and quick PC shortcut keys (`Alt+Tab`, `F11`, `Ctrl+W`, `Win+L`) inside **Keyboard**.
+
+---
+
 ## [1.1.0] — 2026-12-14
 
 Daily living-room ergonomics update (`versionCode = 2`) — eyes-free hardware volume control, instant phone clipboard paste, screen-awake handling, per-host mode memory, and reverse two-finger scroll.

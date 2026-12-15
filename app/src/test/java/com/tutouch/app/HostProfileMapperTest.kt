@@ -1,5 +1,6 @@
 package com.tutouch.app
 
+import com.tutouch.app.bluetooth.BluetoothHidService
 import com.tutouch.app.bluetooth.BondedHost
 import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.data.UserSettings
@@ -195,5 +196,63 @@ class HostProfileMapperTest {
         assertEquals(-3, reversed.applyScrollDirection(3))
         assertEquals(4, reversed.applyScrollDirection(-4))
         assertEquals(0, reversed.applyScrollDirection(0))
+    }
+
+    @Test
+    fun powerAndSearchActionsMapPerHostProfile() {
+        HostProfile.entries.forEach { profile ->
+            assertEquals(
+                HidCommand.ConsumerKey(HidConstants.CONSUMER_POWER),
+                profile.mapAction(RemoteAction.POWER),
+            )
+        }
+
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_A + ('f' - 'a'), HidConstants.MOD_LEFT_CTRL),
+            HostProfile.DESKTOP.mapAction(RemoteAction.SEARCH),
+        )
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_AC_SEARCH),
+            HostProfile.UNIVERSAL.mapAction(RemoteAction.SEARCH),
+        )
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_AC_SEARCH),
+            HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.SEARCH),
+        )
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_AC_SEARCH),
+            HostProfile.LG_WEBOS.mapAction(RemoteAction.SEARCH),
+        )
+    }
+
+    @Test
+    fun notificationActionsResolveUsingActiveHostProfile() {
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_PLAY_PAUSE),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_PLAY_PAUSE,
+                HostProfile.SAMSUNG_TIZEN,
+            ),
+        )
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_F8),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_MUTE,
+                HostProfile.SAMSUNG_TIZEN,
+            ),
+        )
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_MUTE),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_MUTE,
+                HostProfile.UNIVERSAL,
+            ),
+        )
+        assertNull(
+            BluetoothHidService.resolveNotificationActionCommand(
+                "com.tutouch.app.action.UNKNOWN",
+                HostProfile.UNIVERSAL,
+            ),
+        )
     }
 }

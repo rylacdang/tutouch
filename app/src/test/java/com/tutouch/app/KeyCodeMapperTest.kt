@@ -50,4 +50,14 @@ class KeyCodeMapperTest {
             strokes,
         )
     }
+
+    @Test
+    fun mapsNumpadDigitsToTopRowHidCodesAndRejectsOutOfRange() {
+        for (digit in 1..9) {
+            assertEquals(HidConstants.KEY_1 + (digit - 1), KeyCodeMapper.mapDigit(digit))
+        }
+        assertEquals(HidConstants.KEY_0, KeyCodeMapper.mapDigit(0))
+        assertNull(KeyCodeMapper.mapDigit(-1))
+        assertNull(KeyCodeMapper.mapDigit(10))
+    }
 }
