@@ -1,6 +1,11 @@
 package com.tutouch.app.ui.components
 
+import android.app.Activity
 import android.content.ClipboardManager
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,7 +79,7 @@ private enum class KeyboardEntryMode(val label: String) {
     BATCH("Batch"),
 }
 
-private data class ClipboardFeedback(
+private data class InputFeedback(
     val message: String,
     val isError: Boolean,
 )
@@ -94,7 +100,7 @@ fun KeyboardSheet(
     var mode by rememberSaveable { mutableStateOf(KeyboardEntryMode.LIVE) }
     var batchText by rememberSaveable { mutableStateOf("") }
     var lastSentPreview by rememberSaveable { mutableStateOf("") }
-    var clipboardFeedback by remember { mutableStateOf<ClipboardFeedback?>(null) }
+    var inputFeedback by remember { mutableStateOf<InputFeedback?>(null) }
     var liveFieldValue by remember {
         mutableStateOf(TextFieldValue(text = LIVE_ANCHOR, selection = TextRange(LIVE_ANCHOR.length)))
     }
@@ -102,6 +108,82 @@ fun KeyboardSheet(
     fun triggerHaptic() {
         if (hapticsEnabled) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) {
+            return@rememberLauncherForActivityResult
+        }
+        val spoken = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            ?.trim()
+            .orEmpty()
+        if (spoken.isEmpty()) {
+            inputFeedback = InputFeedback(
+                message = "No speech recognized. Try speaking again.",
+                isError = true,
+            )
+            return@rememberLauncherForActivityResult
+        }
+
+        if (mode == KeyboardEntryMode.BATCH) {
+            batchText = if (batchText.isBlank()) spoken else "$batchText $spoken"
+            inputFeedback = InputFeedback(
+                message = "Added dictated text — review or tap Send.",
+                isError = false,
+            )
+        } else {
+            val strokes = KeyCodeMapper.mapText(spoken)
+            if (strokes.isEmpty()) {
+                inputFeedback = InputFeedback(
+                    message = "Dictated text has no supported characters to type.",
+                    isError = true,
+                )
+                return@rememberLauncherForActivityResult
+            }
+            val skippedCount = spoken.length - strokes.size
+            onSendTextBatch(spoken)
+            val charLabel = if (strokes.size == 1) "character" else "characters"
+            lastSentPreview = spoken
+            inputFeedback = InputFeedback(
+                message = if (skippedCount > 0) {
+                    "Dictated ${strokes.size} $charLabel ($skippedCount unsupported skipped)."
+                } else {
+                    "Dictated ${strokes.size} $charLabel to connected device."
+                },
+                isError = false,
+            )
+        }
+    }
+
+    fun startVoiceDictation() {
+        triggerHaptic()
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+            )
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to type on connected device")
+        }
+        val canResolve = context.packageManager.resolveActivity(intent, 0) != null
+        if (!canResolve) {
+            inputFeedback = InputFeedback(
+                message = "Voice typing is unavailable — no speech service installed on this phone.",
+                isError = true,
+            )
+            return
+        }
+        runCatching {
+            speechLauncher.launch(intent)
+        }.onFailure {
+            inputFeedback = InputFeedback(
+                message = "Could not launch voice typing on this device.",
+                isError = true,
+            )
         }
     }
 
@@ -118,7 +200,7 @@ fun KeyboardSheet(
         val normalized = rawText.replace("\r\n", "\n")
 
         if (normalized.isEmpty()) {
-            clipboardFeedback = ClipboardFeedback(
+            inputFeedback = InputFeedback(
                 message = "Phone clipboard is empty.",
                 isError = true,
             )
@@ -133,7 +215,7 @@ fun KeyboardSheet(
         }
         val strokes = KeyCodeMapper.mapText(textToSend)
         if (strokes.isEmpty()) {
-            clipboardFeedback = ClipboardFeedback(
+            inputFeedback = InputFeedback(
                 message = "Clipboard has no supported text characters to type.",
                 isError = true,
             )
@@ -144,7 +226,7 @@ fun KeyboardSheet(
         onSendTextBatch(textToSend)
         val charLabel = if (strokes.size == 1) "character" else "characters"
         lastSentPreview = "Clipboard (${strokes.size} $charLabel)"
-        clipboardFeedback = ClipboardFeedback(
+        inputFeedback = InputFeedback(
             message = when {
                 wasTruncated -> "Pasting first ${strokes.size} $charLabel (max $MAX_CLIPBOARD_PASTE_CHARS)."
                 skippedCount > 0 -> "Pasting ${strokes.size} $charLabel ($skippedCount unsupported skipped)."
@@ -348,46 +430,85 @@ fun KeyboardSheet(
                 }
             }
 
-            // One-tap phone clipboard paste (available in both Live and Batch modes)
+            // Quick phone-assist row: Voice Dictation + Paste Phone Clipboard
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Surface(
-                    onClick = ::pastePhoneClipboard,
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f),
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                    Surface(
+                        onClick = ::startVoiceDictation,
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                        ),
+                        modifier = Modifier
+                            .weight(0.88f)
+                            .height(48.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentPaste,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.secondary,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Paste Clipboard",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Dictate",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = ::pastePhoneClipboard,
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f),
+                        ),
+                        modifier = Modifier
+                            .weight(1.12f)
+                            .height(48.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentPaste,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Paste Clipboard",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
 
-                clipboardFeedback?.let { feedback ->
+                inputFeedback?.let { feedback ->
                     Text(
                         text = feedback.message,
                         style = MaterialTheme.typography.bodySmall,

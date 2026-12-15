@@ -31,6 +31,12 @@
         android:name="android.hardware.sensor.gyroscope"
         android:required="false" />
 
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".TuTouchApp"
         android:allowBackup="false"
