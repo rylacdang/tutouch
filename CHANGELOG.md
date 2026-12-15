@@ -4,9 +4,9 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
-## [Unreleased]
+## [1.2.0] — 2026-12-15
 
-Planned for **v1.2.0** (`versionCode = 3`) — pending physical on-device verification before tagging.
+Power ergonomics update (`versionCode = 3`) — voice-to-TV dictation, elder-friendly big-button Numpad, notification shade & Quick Settings control, trackpad acceleration + pinch-to-zoom, and guarded Power/Search shortcuts.
 
 ### Added
 - **Voice-to-TV Typing (Dictation):** Added a **Dictate** microphone button inside **Keyboard** using Android's native speech recognizer (`RecognizerIntent`) with zero extra microphone permissions—auto-typing spoken phrases in Live mode or inserting them for review in Batch mode.
