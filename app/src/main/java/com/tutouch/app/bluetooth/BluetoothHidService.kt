@@ -4,24 +4,34 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.tutouch.app.MainActivity
 import com.tutouch.app.R
 import com.tutouch.app.TuTouchApp
+import com.tutouch.app.data.SettingsRepository
+import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HidCommand
 import com.tutouch.app.hid.HidConstants
+import com.tutouch.app.hid.HostProfile
+import com.tutouch.app.hid.RemoteAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class BluetoothHidService : Service() {
@@ -34,6 +44,8 @@ class BluetoothHidService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var hidManager: BluetoothHidManager
+    private lateinit var settingsRepository: SettingsRepository
+    private var latestSettings: UserSettings = UserSettings()
     private var isForegroundStarted = false
 
     val connectionState: StateFlow<ConnectionState>
@@ -42,8 +54,23 @@ class BluetoothHidService : Service() {
     override fun onCreate() {
         super.onCreate()
         hidManager = BluetoothHidManager(applicationContext)
+        settingsRepository = SettingsRepository(applicationContext)
+
+        serviceScope.launch {
+            settingsRepository.settingsFlow.collect { settings ->
+                val controlsChanged =
+                    latestSettings.notificationMediaControls != settings.notificationMediaControls
+                latestSettings = settings
+                if (isForegroundStarted && controlsChanged) {
+                    updateNotification(hidManager.connectionState.value)
+                }
+            }
+        }
+
         serviceScope.launch {
             hidManager.connectionState.collect { state ->
+                _liveConnectionState.value = state
+                requestTileRefresh()
                 if (isForegroundStarted) {
                     updateNotification(state)
                 }
@@ -53,8 +80,30 @@ class BluetoothHidService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_PLAY_PAUSE,
+            ACTION_MUTE,
+            -> {
+                val action = intent.action ?: return START_STICKY
+                dispatchNotificationAction(action)
+            }
+
+            ACTION_CONNECT_LAST -> {
+                ensureForeground()
+                hidManager.start()
+                serviceScope.launch {
+                    val settings = runCatching {
+                        settingsRepository.settingsFlow.first()
+                    }.getOrDefault(latestSettings)
+                    latestSettings = settings
+                    val address = settings.lastHostAddress
+                    if (!address.isNullOrBlank()) {
+                        hidManager.connect(address)
+                    }
+                }
+            }
+
             ACTION_DISCONNECT -> {
-                Log.i(TAG, "Quick-disconnect requested from notification")
+                Log.i(TAG, "Quick-disconnect requested from notification or tile")
                 hidManager.disconnect()
             }
 
@@ -83,6 +132,8 @@ class BluetoothHidService : Service() {
     override fun onDestroy() {
         serviceScope.cancel()
         hidManager.stop()
+        _liveConnectionState.value = ConnectionState.Disconnected
+        requestTileRefresh()
         stopForegroundCompat()
         super.onDestroy()
     }
@@ -219,6 +270,23 @@ class BluetoothHidService : Service() {
             .setContentIntent(openAppIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
 
+        if (state is ConnectionState.Connected && latestSettings.notificationMediaControls) {
+            val playPauseIntent = PendingIntent.getService(
+                this,
+                3,
+                Intent(this, BluetoothHidService::class.java).setAction(ACTION_PLAY_PAUSE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val muteIntent = PendingIntent.getService(
+                this,
+                4,
+                Intent(this, BluetoothHidService::class.java).setAction(ACTION_MUTE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(0, "Play/Pause", playPauseIntent)
+            builder.addAction(0, "Mute", muteIntent)
+        }
+
         if (showDisconnect) {
             val disconnectIntent = PendingIntent.getService(
                 this,
@@ -240,13 +308,57 @@ class BluetoothHidService : Service() {
         return builder.build()
     }
 
+    private fun dispatchNotificationAction(action: String) {
+        val connected = hidManager.connectionState.value as? ConnectionState.Connected ?: return
+        val profile = latestSettings.resolveProfile(connected.host)
+        val command = resolveNotificationActionCommand(action, profile) ?: return
+        serviceScope.launch {
+            hidManager.sendHidCommandDown(command)
+            delay(NOTIFICATION_KEY_HOLD_MS)
+            hidManager.sendHidCommandUp(command)
+        }
+    }
+
+    private fun requestTileRefresh() {
+        runCatching {
+            TileService.requestListeningState(
+                applicationContext,
+                ComponentName(applicationContext, TuTouchTileService::class.java),
+            )
+        }
+    }
+
     companion object {
         private const val TAG = "BluetoothHidService"
         private const val NOTIFICATION_ID = 1001
+        private const val NOTIFICATION_KEY_HOLD_MS = 28L
+
         const val ACTION_DISCONNECT = "com.tutouch.app.action.DISCONNECT"
         const val ACTION_STOP = "com.tutouch.app.action.STOP"
+        const val ACTION_PLAY_PAUSE = "com.tutouch.app.action.PLAY_PAUSE"
+        const val ACTION_MUTE = "com.tutouch.app.action.MUTE"
+        const val ACTION_CONNECT_LAST = "com.tutouch.app.action.CONNECT_LAST"
+
+        private val _liveConnectionState =
+            MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+        val liveConnectionState: StateFlow<ConnectionState> = _liveConnectionState.asStateFlow()
+
+        fun resolveNotificationActionCommand(
+            action: String,
+            profile: HostProfile,
+        ): HidCommand? = when (action) {
+            ACTION_PLAY_PAUSE -> profile.mapAction(RemoteAction.PLAY_PAUSE)
+            ACTION_MUTE -> profile.mapAction(RemoteAction.MUTE)
+            else -> null
+        }
 
         fun startIntent(context: Context): Intent =
             Intent(context, BluetoothHidService::class.java)
+
+        fun connectLastIntent(context: Context): Intent =
+            Intent(context, BluetoothHidService::class.java).setAction(ACTION_CONNECT_LAST)
+
+        fun disconnectIntent(context: Context): Intent =
+            Intent(context, BluetoothHidService::class.java).setAction(ACTION_DISCONNECT)
     }
 }

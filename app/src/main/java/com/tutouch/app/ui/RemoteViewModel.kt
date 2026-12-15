@@ -270,6 +270,12 @@ class RemoteViewModel(
         }
     }
 
+    fun setNotificationMediaControls(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setNotificationMediaControls(enabled)
+        }
+    }
+
     fun setHostMode(address: String, mode: ControllerMode) {
         viewModelScope.launch {
             settingsRepository.setHostMode(address, mode)

@@ -65,6 +65,7 @@ fun SettingsScreen(
     onAutoReconnectChange: (Boolean) -> Unit,
     onHardwareVolumeKeysChange: (Boolean) -> Unit,
     onKeepScreenAwakeChange: (Boolean) -> Unit,
+    onNotificationMediaControlsChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -204,6 +205,12 @@ fun SettingsScreen(
                 subtitle = "Prevents the screen from dimming or locking during active remote sessions.",
                 checked = settings.keepScreenAwake,
                 onCheckedChange = onKeepScreenAwakeChange,
+            )
+            ToggleRow(
+                title = "Notification remote controls",
+                subtitle = "Show Play/Pause and Mute buttons on the active connection notification.",
+                checked = settings.notificationMediaControls,
+                onCheckedChange = onNotificationMediaControlsChange,
             )
             ToggleRow(
                 title = "Haptic feedback",

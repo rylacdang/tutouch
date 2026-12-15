@@ -2,4 +2,5 @@
     <string name="app_name">TuTouch</string>
     <string name="notification_channel_hid_name">Bluetooth HID Connection</string>
     <string name="notification_channel_hid_description">Keeps your phone connected as a wireless mouse, keyboard, and remote.</string>
+    <string name="tile_tutouch_label">TuTouch</string>
 </resources>

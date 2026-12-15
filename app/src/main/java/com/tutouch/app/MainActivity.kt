@@ -191,6 +191,7 @@ private fun TuTouchAppShell(
                         onAutoReconnectChange = viewModel::setAutoReconnect,
                         onHardwareVolumeKeysChange = viewModel::setHardwareVolumeKeys,
                         onKeepScreenAwakeChange = viewModel::setKeepScreenAwake,
+                        onNotificationMediaControlsChange = viewModel::setNotificationMediaControls,
                         onHapticFeedbackChange = viewModel::setHapticFeedback,
                         onBack = { isSettingsOpen = false },
                     )
