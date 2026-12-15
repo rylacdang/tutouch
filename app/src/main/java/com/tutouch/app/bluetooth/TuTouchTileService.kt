@@ -9,6 +9,8 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
+import androidx.core.service.quicksettings.PendingIntentActivityWrapper
+import androidx.core.service.quicksettings.TileServiceCompat
 import com.tutouch.app.MainActivity
 import com.tutouch.app.R
 import com.tutouch.app.data.SettingsRepository
@@ -137,18 +139,14 @@ class TuTouchTileService : TileService() {
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val pendingIntent = PendingIntent.getActivity(
-                applicationContext,
-                TILE_OPEN_REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            startActivityAndCollapse(pendingIntent)
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
-        }
+        val wrapper = PendingIntentActivityWrapper(
+            applicationContext,
+            TILE_OPEN_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT,
+            false,
+        )
+        TileServiceCompat.startActivityAndCollapse(this, wrapper)
     }
 
     companion object {
