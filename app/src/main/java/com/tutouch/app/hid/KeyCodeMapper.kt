@@ -60,5 +60,11 @@ object KeyCodeMapper {
         else -> null
     }
 
+    fun mapDigit(digit: Int): Int? = when (digit) {
+        in 1..9 -> HidConstants.KEY_1 + (digit - 1)
+        0 -> HidConstants.KEY_0
+        else -> null
+    }
+
     fun mapText(text: String): List<KeyStroke> = text.mapNotNull(::mapChar)
 }

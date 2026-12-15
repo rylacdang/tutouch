@@ -63,7 +63,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -77,6 +79,7 @@ import kotlinx.coroutines.delay
 private enum class KeyboardEntryMode(val label: String) {
     LIVE("Live"),
     BATCH("Batch"),
+    NUMPAD("Numpad"),
 }
 
 private data class InputFeedback(
@@ -95,6 +98,7 @@ fun KeyboardSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
     var mode by rememberSaveable { mutableStateOf(KeyboardEntryMode.LIVE) }
@@ -237,8 +241,12 @@ fun KeyboardSheet(
     }
 
     LaunchedEffect(mode) {
-        delay(120L)
-        runCatching { focusRequester.requestFocus() }
+        if (mode == KeyboardEntryMode.NUMPAD) {
+            keyboardController?.hide()
+        } else {
+            delay(120L)
+            runCatching { focusRequester.requestFocus() }
+        }
     }
 
     ModalBottomSheet(
@@ -256,37 +264,17 @@ fun KeyboardSheet(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Sheet header with inline Live / Batch toggle and close button
+            // Sheet header with close button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = "Keyboard",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                SingleChoiceSegmentedButtonRow {
-                    KeyboardEntryMode.entries.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = mode == option,
-                            onClick = {
-                                triggerHaptic()
-                                mode = option
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = KeyboardEntryMode.entries.size,
-                            ),
-                        ) {
-                            Text(text = option.label)
-                        }
-                    }
-                }
 
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -297,140 +285,193 @@ fun KeyboardSheet(
                 }
             }
 
-            if (mode == KeyboardEntryMode.LIVE) {
-                OutlinedTextField(
-                    value = liveFieldValue,
-                    onValueChange = { updated ->
-                        val cleanNew = updated.text.replace(LIVE_ANCHOR, "")
-                        when {
-                            updated.text.isEmpty() -> {
-                                onTapKey(HidConstants.KEY_BACKSPACE, HidConstants.MOD_NONE)
-                                lastSentPreview = "Backspace"
-                            }
-
-                            cleanNew.isNotEmpty() -> {
-                                onSendTextBatch(cleanNew)
-                                lastSentPreview = cleanNew.replace("\n", "Enter")
-                            }
-                        }
-                        liveFieldValue = TextFieldValue(
-                            text = LIVE_ANCHOR,
-                            selection = TextRange(LIVE_ANCHOR.length),
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                    shape = MaterialTheme.shapes.medium,
-                    label = { Text(text = "Type directly to connected device") },
-                    supportingText = if (lastSentPreview.isNotEmpty()) {
-                        {
-                            Text(
-                                text = "Sent: $lastSentPreview",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Send,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onSend = {
-                            triggerHaptic()
-                            onTapKey(HidConstants.KEY_ENTER, HidConstants.MOD_NONE)
-                            lastSentPreview = "Enter"
-                        },
-                    ),
-                )
-            } else {
-                OutlinedTextField(
-                    value = batchText,
-                    onValueChange = { batchText = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                    shape = MaterialTheme.shapes.medium,
-                    minLines = 2,
-                    maxLines = 4,
-                    label = { Text(text = "Compose text, search query, or URL") },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(
-                        onSend = {
-                            if (batchText.isNotEmpty()) {
-                                triggerHaptic()
-                                onSendTextBatch(batchText + "\n")
-                                batchText = ""
-                            }
-                        },
-                    ),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
+            // Full-width Live / Batch / Numpad mode selector
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                KeyboardEntryMode.entries.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = mode == option,
                         onClick = {
                             triggerHaptic()
-                            batchText = ""
+                            mode = option
                         },
-                        enabled = batchText.isNotEmpty(),
-                        modifier = Modifier.height(48.dp),
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = KeyboardEntryMode.entries.size,
+                        ),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Clear,
-                            contentDescription = "Clear text",
-                            modifier = Modifier.size(18.dp),
+                        Text(
+                            text = option.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                    }
-
-                    FilledTonalButton(
-                        onClick = {
-                            if (batchText.isNotEmpty()) {
-                                triggerHaptic()
-                                onSendTextBatch(batchText)
-                                batchText = ""
-                            }
-                        },
-                        enabled = batchText.isNotEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                    ) {
-                        Text(text = "Send")
-                    }
-
-                    Button(
-                        onClick = {
-                            if (batchText.isNotEmpty()) {
-                                triggerHaptic()
-                                onSendTextBatch(batchText + "\n")
-                                batchText = ""
-                            }
-                        },
-                        enabled = batchText.isNotEmpty(),
-                        modifier = Modifier
-                            .weight(1.25f)
-                            .height(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Send & Enter")
                     }
                 }
             }
 
-            // Quick phone-assist row: Voice Dictation + Paste Phone Clipboard
+            when (mode) {
+                KeyboardEntryMode.LIVE -> {
+                    OutlinedTextField(
+                        value = liveFieldValue,
+                        onValueChange = { updated ->
+                            val cleanNew = updated.text.replace(LIVE_ANCHOR, "")
+                            when {
+                                updated.text.isEmpty() -> {
+                                    onTapKey(HidConstants.KEY_BACKSPACE, HidConstants.MOD_NONE)
+                                    lastSentPreview = "Backspace"
+                                }
+
+                                cleanNew.isNotEmpty() -> {
+                                    onSendTextBatch(cleanNew)
+                                    lastSentPreview = cleanNew.replace("\n", "Enter")
+                                }
+                            }
+                            liveFieldValue = TextFieldValue(
+                                text = LIVE_ANCHOR,
+                                selection = TextRange(LIVE_ANCHOR.length),
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                        shape = MaterialTheme.shapes.medium,
+                        label = { Text(text = "Type directly to connected device") },
+                        supportingText = if (lastSentPreview.isNotEmpty()) {
+                            {
+                                Text(
+                                    text = "Sent: $lastSentPreview",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Send,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onSend = {
+                                triggerHaptic()
+                                onTapKey(HidConstants.KEY_ENTER, HidConstants.MOD_NONE)
+                                lastSentPreview = "Enter"
+                            },
+                        ),
+                    )
+                }
+
+                KeyboardEntryMode.BATCH -> {
+                    OutlinedTextField(
+                        value = batchText,
+                        onValueChange = { batchText = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                        shape = MaterialTheme.shapes.medium,
+                        minLines = 2,
+                        maxLines = 4,
+                        label = { Text(text = "Compose text, search query, or URL") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(
+                            onSend = {
+                                if (batchText.isNotEmpty()) {
+                                    triggerHaptic()
+                                    onSendTextBatch(batchText + "\n")
+                                    batchText = ""
+                                }
+                            },
+                        ),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                triggerHaptic()
+                                batchText = ""
+                            },
+                            enabled = batchText.isNotEmpty(),
+                            modifier = Modifier.height(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Clear,
+                                contentDescription = "Clear text",
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = {
+                                if (batchText.isNotEmpty()) {
+                                    triggerHaptic()
+                                    onSendTextBatch(batchText)
+                                    batchText = ""
+                                }
+                            },
+                            enabled = batchText.isNotEmpty(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                        ) {
+                            Text(text = "Send")
+                        }
+
+                        Button(
+                            onClick = {
+                                if (batchText.isNotEmpty()) {
+                                    triggerHaptic()
+                                    onSendTextBatch(batchText + "\n")
+                                    batchText = ""
+                                }
+                            },
+                            enabled = batchText.isNotEmpty(),
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .height(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = "Send & Enter")
+                        }
+                    }
+                }
+
+                KeyboardEntryMode.NUMPAD -> {
+                    NumpadGrid(
+                        lastSentPreview = lastSentPreview,
+                        onDigitClick = { digit ->
+                            triggerHaptic()
+                            KeyCodeMapper.mapDigit(digit)?.let { code ->
+                                onTapKey(code, HidConstants.MOD_NONE)
+                                lastSentPreview = digit.toString()
+                            }
+                        },
+                        onBackspaceClick = {
+                            triggerHaptic()
+                            onTapKey(HidConstants.KEY_BACKSPACE, HidConstants.MOD_NONE)
+                            lastSentPreview = "Backspace"
+                        },
+                        onEnterClick = {
+                            triggerHaptic()
+                            onTapKey(HidConstants.KEY_ENTER, HidConstants.MOD_NONE)
+                            lastSentPreview = "Enter"
+                        },
+                    )
+                }
+            }
+
+            if (mode != KeyboardEntryMode.NUMPAD) {
+                // Quick phone-assist row: Voice Dictation + Paste Phone Clipboard
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -626,6 +667,145 @@ fun KeyboardSheet(
                         onTapKey(HidConstants.KEY_A + 21, HidConstants.MOD_LEFT_CTRL)
                     },
                     modifier = Modifier.weight(1f),
+                )
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumpadGrid(
+    lastSentPreview: String,
+    onDigitClick: (Int) -> Unit,
+    onBackspaceClick: () -> Unit,
+    onEnterClick: () -> Unit,
+) {
+    val digitRows = remember {
+        listOf(
+            listOf(1, 2, 3),
+            listOf(4, 5, 6),
+            listOf(7, 8, 9),
+        )
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = if (lastSentPreview.isNotEmpty()) {
+                "Channels, PINs, or numeric codes · Last: $lastSentPreview"
+            } else {
+                "Large digits for TV channels, PINs, and numeric passwords"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        digitRows.forEach { rowDigits ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowDigits.forEach { digit ->
+                    NumpadKey(
+                        label = digit.toString(),
+                        onClick = { onDigitClick(digit) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            NumpadKey(
+                label = "Back",
+                icon = Icons.AutoMirrored.Rounded.Backspace,
+                onClick = onBackspaceClick,
+                modifier = Modifier.weight(1f),
+            )
+            NumpadKey(
+                label = "0",
+                onClick = { onDigitClick(0) },
+                modifier = Modifier.weight(1f),
+            )
+            NumpadKey(
+                label = "Enter",
+                icon = Icons.AutoMirrored.Rounded.KeyboardReturn,
+                emphasized = true,
+                onClick = onEnterClick,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NumpadKey(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    emphasized: Boolean = false,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (emphasized) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            TuTouchTokens.colors.keycapResting
+        },
+        border = BorderStroke(
+            1.dp,
+            if (emphasized) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
+        modifier = modifier.height(58.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    modifier = Modifier.size(20.dp),
+                    tint = if (emphasized) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (emphasized) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                )
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
             }
         }
