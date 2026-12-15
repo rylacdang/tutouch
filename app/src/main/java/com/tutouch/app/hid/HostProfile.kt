@@ -28,6 +28,8 @@ enum class RemoteAction {
     MEDIA_NEXT,
     MEDIA_PREV,
     APP_SWITCH,
+    POWER,
+    SEARCH,
 }
 
 enum class HostProfile(
@@ -112,6 +114,13 @@ enum class HostProfile(
             SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_F5)
             LG_WEBOS -> HidCommand.ConsumerKey(HidConstants.CONSUMER_AC_HOME)
             UNIVERSAL, DESKTOP -> HidCommand.KeyboardKey(HidConstants.KEY_TAB, HidConstants.MOD_LEFT_ALT)
+        }
+
+        RemoteAction.POWER -> HidCommand.ConsumerKey(HidConstants.CONSUMER_POWER)
+
+        RemoteAction.SEARCH -> when (this) {
+            DESKTOP -> HidCommand.KeyboardKey(HidConstants.KEY_A + ('f' - 'a'), HidConstants.MOD_LEFT_CTRL)
+            UNIVERSAL, SAMSUNG_TIZEN, LG_WEBOS -> HidCommand.ConsumerKey(HidConstants.CONSUMER_AC_SEARCH)
         }
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.KeyCodeMapper
+import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlinx.coroutines.delay
 
@@ -92,6 +94,7 @@ private data class InputFeedback(
 fun KeyboardSheet(
     hapticsEnabled: Boolean,
     onTapKey: (keyCode: Int, modifiers: Int) -> Unit,
+    onTapRemoteAction: (RemoteAction) -> Unit,
     onSendTextBatch: (text: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -639,32 +642,80 @@ fun KeyboardSheet(
                 )
             }
 
-            // Clipboard shortcuts row 3
+            // Search & clipboard shortcuts row 3
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SheetKeycap(
-                    label = "Select All",
+                    label = "Search",
+                    icon = Icons.Rounded.Search,
+                    onClick = {
+                        triggerHaptic()
+                        onTapRemoteAction(RemoteAction.SEARCH)
+                    },
+                    modifier = Modifier.weight(1.2f),
+                )
+                SheetKeycap(
+                    label = "All",
                     onClick = {
                         triggerHaptic()
                         onTapKey(HidConstants.KEY_A, HidConstants.MOD_LEFT_CTRL)
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(0.9f),
                 )
                 SheetKeycap(
                     label = "Copy",
                     onClick = {
                         triggerHaptic()
-                        onTapKey(HidConstants.KEY_A + 2, HidConstants.MOD_LEFT_CTRL)
+                        onTapKey(HidConstants.KEY_A + ('c' - 'a'), HidConstants.MOD_LEFT_CTRL)
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(0.95f),
                 )
                 SheetKeycap(
                     label = "Paste",
                     onClick = {
                         triggerHaptic()
-                        onTapKey(HidConstants.KEY_A + 21, HidConstants.MOD_LEFT_CTRL)
+                        onTapKey(HidConstants.KEY_A + ('v' - 'a'), HidConstants.MOD_LEFT_CTRL)
+                    },
+                    modifier = Modifier.weight(0.95f),
+                )
+            }
+
+            // Quick PC & browser shortcuts row 4
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SheetKeycap(
+                    label = "Alt+Tab",
+                    onClick = {
+                        triggerHaptic()
+                        onTapKey(HidConstants.KEY_TAB, HidConstants.MOD_LEFT_ALT)
+                    },
+                    modifier = Modifier.weight(1.1f),
+                )
+                SheetKeycap(
+                    label = "F11",
+                    onClick = {
+                        triggerHaptic()
+                        onTapKey(HidConstants.KEY_F11, HidConstants.MOD_NONE)
+                    },
+                    modifier = Modifier.weight(0.85f),
+                )
+                SheetKeycap(
+                    label = "Ctrl+W",
+                    onClick = {
+                        triggerHaptic()
+                        onTapKey(HidConstants.KEY_A + ('w' - 'a'), HidConstants.MOD_LEFT_CTRL)
+                    },
+                    modifier = Modifier.weight(1.05f),
+                )
+                SheetKeycap(
+                    label = "Win+L",
+                    onClick = {
+                        triggerHaptic()
+                        onTapKey(HidConstants.KEY_A + ('l' - 'a'), HidConstants.MOD_LEFT_GUI)
                     },
                     modifier = Modifier.weight(1f),
                 )

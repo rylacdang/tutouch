@@ -252,6 +252,7 @@ private fun TuTouchAppShell(
                 KeyboardSheet(
                     hapticsEnabled = uiState.settings.hapticFeedback,
                     onTapKey = viewModel::tapKeyCode,
+                    onTapRemoteAction = viewModel::tapRemoteAction,
                     onSendTextBatch = viewModel::sendTextBatch,
                     onDismiss = { isKeyboardOpen = false },
                 )
@@ -264,6 +265,7 @@ private fun TuTouchAppShell(
                     settings = uiState.settings,
                     onSelectHost = viewModel::connectToHost,
                     onDisconnect = viewModel::disconnect,
+                    onSendPower = { viewModel.tapRemoteAction(RemoteAction.POWER) },
                     onSelectProfile = viewModel::setProfileForHost,
                     onRefresh = viewModel::refreshBondedHosts,
                     onDismiss = viewModel::closeDevicePicker,
