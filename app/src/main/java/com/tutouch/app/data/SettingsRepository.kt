@@ -43,6 +43,7 @@ data class UserSettings(
     val hardwareVolumeKeys: Boolean = true,
     val keepScreenAwake: Boolean = true,
     val reverseScroll: Boolean = false,
+    val pointerAcceleration: Boolean = true,
     val notificationMediaControls: Boolean = true,
 ) {
     fun resolveProfile(host: BondedHost?): HostProfile {
@@ -115,6 +116,7 @@ class SettingsRepository(
             hardwareVolumeKeys = prefs[KEY_HARDWARE_VOLUME_KEYS] ?: true,
             keepScreenAwake = prefs[KEY_KEEP_SCREEN_AWAKE] ?: true,
             reverseScroll = prefs[KEY_REVERSE_SCROLL] ?: false,
+            pointerAcceleration = prefs[KEY_POINTER_ACCELERATION] ?: true,
             notificationMediaControls = prefs[KEY_NOTIFICATION_MEDIA_CONTROLS] ?: true,
         )
     }
@@ -194,6 +196,12 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setPointerAcceleration(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_POINTER_ACCELERATION] = enabled
+        }
+    }
+
     suspend fun setNotificationMediaControls(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[KEY_NOTIFICATION_MEDIA_CONTROLS] = enabled
@@ -214,6 +222,7 @@ class SettingsRepository(
         private val KEY_HARDWARE_VOLUME_KEYS = booleanPreferencesKey("hardware_volume_keys")
         private val KEY_KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
         private val KEY_REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")
+        private val KEY_POINTER_ACCELERATION = booleanPreferencesKey("pointer_acceleration")
         private val KEY_NOTIFICATION_MEDIA_CONTROLS = booleanPreferencesKey("notification_media_controls")
     }
 }

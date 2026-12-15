@@ -78,6 +78,8 @@ import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.RemoteAction
+import com.tutouch.app.hid.TrackpadMotionMath
+import com.tutouch.app.hid.TwoFingerGesture
 import com.tutouch.app.ui.components.TactileHoldKey
 import com.tutouch.app.ui.components.TactileMomentaryKey
 import com.tutouch.app.ui.theme.TuTouchTokens
@@ -95,6 +97,7 @@ fun ControllerScreen(
     activeProfile: HostProfile,
     touchpadSensitivity: Float,
     scrollSensitivity: Float,
+    pointerAcceleration: Boolean,
     isDragLocked: Boolean,
     hasGyroscope: Boolean,
     isAirMouseActive: Boolean,
@@ -106,6 +109,7 @@ fun ControllerScreen(
     onTapAction: (RemoteAction) -> Unit,
     onMouseMove: (dx: Int, dy: Int) -> Unit,
     onMouseScroll: (wheel: Int) -> Unit,
+    onPinchZoom: (step: Int) -> Unit,
     onMouseClick: (buttonMask: Int) -> Unit,
     onMouseButtonChange: (buttonMask: Int, pressed: Boolean) -> Unit,
     onToggleDragLock: () -> Unit,
@@ -150,12 +154,14 @@ fun ControllerScreen(
                 TrackpadStage(
                     touchpadSensitivity = touchpadSensitivity,
                     scrollSensitivity = scrollSensitivity,
+                    pointerAcceleration = pointerAcceleration,
                     isDragLocked = isDragLocked,
                     hasGyroscope = hasGyroscope,
                     isAirMouseActive = isAirMouseActive,
                     hapticsEnabled = hapticsEnabled,
                     onMouseMove = onMouseMove,
                     onMouseScroll = onMouseScroll,
+                    onPinchZoom = onPinchZoom,
                     onMouseClick = onMouseClick,
                     onMouseButtonChange = onMouseButtonChange,
                     onToggleDragLock = {
@@ -440,12 +446,14 @@ private fun DPadStage(
 private fun TrackpadStage(
     touchpadSensitivity: Float,
     scrollSensitivity: Float,
+    pointerAcceleration: Boolean,
     isDragLocked: Boolean,
     hasGyroscope: Boolean,
     isAirMouseActive: Boolean,
     hapticsEnabled: Boolean,
     onMouseMove: (dx: Int, dy: Int) -> Unit,
     onMouseScroll: (wheel: Int) -> Unit,
+    onPinchZoom: (step: Int) -> Unit,
     onMouseClick: (buttonMask: Int) -> Unit,
     onMouseButtonChange: (buttonMask: Int, pressed: Boolean) -> Unit,
     onToggleDragLock: () -> Unit,
@@ -459,9 +467,11 @@ private fun TrackpadStage(
 
     val latestTouchSens by rememberUpdatedState(touchpadSensitivity)
     val latestScrollSens by rememberUpdatedState(scrollSensitivity)
+    val latestPointerAccel by rememberUpdatedState(pointerAcceleration)
     val latestHaptics by rememberUpdatedState(hapticsEnabled)
     val latestOnMove by rememberUpdatedState(onMouseMove)
     val latestOnScroll by rememberUpdatedState(onMouseScroll)
+    val latestOnPinchZoom by rememberUpdatedState(onPinchZoom)
     val latestOnClick by rememberUpdatedState(onMouseClick)
 
     // Read strictly inside drawWithCache -> onDrawBehind so 120Hz finger motion causes 0 recompositions
@@ -573,6 +583,10 @@ private fun TrackpadStage(
                             var accumX = 0f
                             var accumY = 0f
                             var accumScroll = 0f
+                            var accumZoom = 0f
+                            var twoFingerGesture = TwoFingerGesture.UNDECIDED
+                            var absSpanTravelDp = 0f
+                            var absScrollTravelDp = 0f
 
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -587,9 +601,16 @@ private fun TrackpadStage(
                                     val delta = change.positionChange()
                                     if (delta != Offset.Zero) {
                                         totalDistancePx += delta.getDistance()
-                                        val gain = (latestTouchSens * POINTER_BASE_GAIN) / densityScale
-                                        accumX += delta.x * gain
-                                        accumY += delta.y * gain
+                                        val step = TrackpadMotionMath.computePointerDelta(
+                                            deltaPxX = delta.x,
+                                            deltaPxY = delta.y,
+                                            densityScale = densityScale,
+                                            sensitivity = latestTouchSens,
+                                            accelerationEnabled = latestPointerAccel,
+                                            baseGain = POINTER_BASE_GAIN,
+                                        )
+                                        accumX += step.dx
+                                        accumY += step.dy
 
                                         val dx = accumX.toInt().coerceIn(-127, 127)
                                         val dy = accumY.toInt().coerceIn(-127, 127)
@@ -601,23 +622,53 @@ private fun TrackpadStage(
                                         change.consume()
                                     }
                                 } else if (pressedChanges.size >= 2) {
-                                    var sumDy = 0f
-                                    val count = minOf(2, pressedChanges.size)
-                                    for (i in 0 until count) {
-                                        sumDy += pressedChanges[i].positionChange().y
-                                    }
-                                    val avgDy = sumDy / count
-                                    if (avgDy != 0f) {
-                                        totalDistancePx += abs(avgDy)
-                                        val scrollGain = (latestScrollSens * SCROLL_BASE_GAIN) / densityScale
-                                        accumScroll += avgDy * scrollGain
+                                    val first = pressedChanges[0]
+                                    val second = pressedChanges[1]
+                                    val prevSpanPx = (second.previousPosition - first.previousPosition).getDistance()
+                                    val currSpanPx = (second.position - first.position).getDistance()
+                                    val spanDeltaDp = (currSpanPx - prevSpanPx) / densityScale
+                                    val avgDyPx = (first.positionChange().y + second.positionChange().y) / 2f
+                                    val avgDyDp = avgDyPx / densityScale
 
-                                        val wheel = accumScroll.toInt().coerceIn(-12, 12)
-                                        if (wheel != 0) {
-                                            accumScroll -= wheel
-                                            latestOnScroll(wheel)
-                                        }
+                                    totalDistancePx += abs(avgDyPx) + abs(currSpanPx - prevSpanPx) * 0.5f
+
+                                    if (twoFingerGesture == TwoFingerGesture.UNDECIDED) {
+                                        absSpanTravelDp += abs(spanDeltaDp)
+                                        absScrollTravelDp += abs(avgDyDp)
+                                        twoFingerGesture = TrackpadMotionMath.decideTwoFingerGesture(
+                                            absSpanTravelDp = absSpanTravelDp,
+                                            absScrollTravelDp = absScrollTravelDp,
+                                        )
                                     }
+
+                                    when (twoFingerGesture) {
+                                        TwoFingerGesture.PINCH -> {
+                                            if (spanDeltaDp != 0f) {
+                                                accumZoom += spanDeltaDp * PINCH_ZOOM_GAIN
+                                                val zoomStep = accumZoom.toInt().coerceIn(-4, 4)
+                                                if (zoomStep != 0) {
+                                                    accumZoom -= zoomStep
+                                                    latestOnPinchZoom(zoomStep)
+                                                }
+                                            }
+                                        }
+
+                                        TwoFingerGesture.SCROLL -> {
+                                            if (avgDyPx != 0f) {
+                                                val scrollGain = (latestScrollSens * SCROLL_BASE_GAIN) / densityScale
+                                                accumScroll += avgDyPx * scrollGain
+
+                                                val wheel = accumScroll.toInt().coerceIn(-12, 12)
+                                                if (wheel != 0) {
+                                                    accumScroll -= wheel
+                                                    latestOnScroll(wheel)
+                                                }
+                                            }
+                                        }
+
+                                        TwoFingerGesture.UNDECIDED -> Unit
+                                    }
+
                                     for (i in pressedChanges.indices) {
                                         pressedChanges[i].consume()
                                     }
@@ -642,7 +693,7 @@ private fun TrackpadStage(
                 val hintText = when {
                     isAirMouseActive -> "Air Mouse live — move phone to aim"
                     isDragLocked -> "Drag lock active — left click held"
-                    else -> "Slide to move · Tap to click · 2 fingers to scroll"
+                    else -> "Slide to move · 2 fingers to scroll or pinch to zoom"
                 }
                 Text(
                     text = hintText,
@@ -1252,5 +1303,6 @@ private fun DeckActionKey(
 }
 
 private const val TAP_MAX_DURATION_MS = 280L
-private const val POINTER_BASE_GAIN = 1.45f
+private const val POINTER_BASE_GAIN = TrackpadMotionMath.DEFAULT_POINTER_BASE_GAIN
 private const val SCROLL_BASE_GAIN = 0.08f
+private const val PINCH_ZOOM_GAIN = 0.06f

@@ -60,6 +60,7 @@ fun SettingsScreen(
     onTouchpadSensitivityChange: (Float) -> Unit,
     onScrollSensitivityChange: (Float) -> Unit,
     onReverseScrollChange: (Boolean) -> Unit,
+    onPointerAccelerationChange: (Boolean) -> Unit,
     onGyroSensitivityChange: (Float) -> Unit,
     onDefaultProfileChange: (HostProfile) -> Unit,
     onAutoReconnectChange: (Boolean) -> Unit,
@@ -145,6 +146,12 @@ fun SettingsScreen(
                 subtitle = "Flip vertical scroll direction to match your TV, Windows, or macOS preference.",
                 checked = settings.reverseScroll,
                 onCheckedChange = onReverseScrollChange,
+            )
+            ToggleRow(
+                title = "Pointer acceleration",
+                subtitle = "Keep small movements steady while boosting fast swipes across wide screens.",
+                checked = settings.pointerAcceleration,
+                onCheckedChange = onPointerAccelerationChange,
             )
 
             Spacer(modifier = Modifier.height(8.dp))

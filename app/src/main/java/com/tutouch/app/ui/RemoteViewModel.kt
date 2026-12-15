@@ -74,6 +74,8 @@ class RemoteViewModel(
     private var hasManualModeSelection: Boolean = false
     private val keyboardBatchMutex = Mutex()
     private val activeBatchJobs = mutableSetOf<Job>()
+    private val pinchZoomMutex = Mutex()
+    private val activeZoomJobs = mutableSetOf<Job>()
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -204,6 +206,7 @@ class RemoteViewModel(
     fun disconnect() {
         userInitiatedDisconnect = true
         cancelActiveTextBatches()
+        cancelActiveZoomJobs()
         gyroAirMouseEngine.stop()
         activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
         _uiState.update { it.copy(isDragLocked = false, isAirMouseActive = false) }
@@ -270,6 +273,12 @@ class RemoteViewModel(
         }
     }
 
+    fun setPointerAcceleration(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setPointerAcceleration(enabled)
+        }
+    }
+
     fun setNotificationMediaControls(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setNotificationMediaControls(enabled)
@@ -326,6 +335,35 @@ class RemoteViewModel(
         val adjustedWheel = _uiState.value.settings.applyScrollDirection(wheel)
         val buttons = effectiveMouseButtons()
         hidService?.sendMouseReport(buttons = buttons, dx = 0, dy = 0, wheel = adjustedWheel)
+    }
+
+    fun sendPinchZoom(step: Int) {
+        val clampedStep = step.coerceIn(-4, 4)
+        if (clampedStep == 0) return
+
+        lateinit var job: Job
+        job = viewModelScope.launch {
+            pinchZoomMutex.withLock {
+                try {
+                    hidService?.sendKeyboardPress(
+                        keyCode = HidConstants.KEY_NONE,
+                        modifiers = HidConstants.MOD_LEFT_CTRL,
+                    )
+                    delay(ZOOM_MODIFIER_SETTLE_MS)
+                    hidService?.sendMouseReport(
+                        buttons = effectiveMouseButtons(),
+                        dx = 0,
+                        dy = 0,
+                        wheel = clampedStep,
+                    )
+                    delay(ZOOM_MODIFIER_HOLD_MS)
+                } finally {
+                    hidService?.sendKeyboardRelease()
+                }
+            }
+        }
+        activeZoomJobs.add(job)
+        job.invokeOnCompletion { activeZoomJobs.remove(job) }
     }
 
     fun setMouseButtonPressed(buttonMask: Int, pressed: Boolean) {
@@ -416,6 +454,7 @@ class RemoteViewModel(
 
     fun releaseAllInputs() {
         cancelActiveTextBatches()
+        cancelActiveZoomJobs()
         gyroAirMouseEngine.stop()
         activeMouseButtons = HidConstants.MOUSE_BUTTON_NONE
         _uiState.update { it.copy(isDragLocked = false, isAirMouseActive = false) }
@@ -425,6 +464,11 @@ class RemoteViewModel(
     private fun cancelActiveTextBatches() {
         activeBatchJobs.toList().forEach { it.cancel() }
         activeBatchJobs.clear()
+    }
+
+    private fun cancelActiveZoomJobs() {
+        activeZoomJobs.toList().forEach { it.cancel() }
+        activeZoomJobs.clear()
     }
 
     private fun effectiveMouseButtons(): Int =
@@ -496,6 +540,7 @@ class RemoteViewModel(
 
     override fun onCleared() {
         cancelActiveTextBatches()
+        cancelActiveZoomJobs()
         gyroAirMouseEngine.stop()
         hidService?.releaseAllInputs()
         serviceStateJob?.cancel()
@@ -518,5 +563,7 @@ class RemoteViewModel(
         private const val LONG_BATCH_THRESHOLD = 20
         private const val LONG_BATCH_KEY_HOLD_MS = 22L
         private const val LONG_BATCH_KEY_GAP_MS = 24L
+        private const val ZOOM_MODIFIER_SETTLE_MS = 12L
+        private const val ZOOM_MODIFIER_HOLD_MS = 18L
     }
 }
