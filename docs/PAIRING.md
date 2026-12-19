@@ -6,17 +6,17 @@ TuTouch connects over standard **Bluetooth HID** (Human Interface Device), so no
 
 ## 1. Pairing a Host Device
 
-Pair your phone and target device once using Bluetooth settings:
+**Important (Windows, macOS & Smart TVs):** Open **TuTouch** *before* pairing so your PC or TV detects your phone as a Bluetooth HID keyboard & mouse (`UUID 00001124`) during initial pairing:
 
-- **Samsung Tizen TV:** `Settings → General → External Device Manager → Input Device Manager → Bluetooth Device List`
-- **LG webOS TV:** `Settings → General → Devices → External Devices → Connect Bluetooth Controller / Keyboard & Mouse`
-- **Android TV / Google TV / Fire TV:** `Settings → Remotes & Accessories → Pair accessory`
-- **Windows / macOS / Linux:** Standard **Bluetooth Settings → Add Bluetooth device**
-
-Once paired:
-1. Open **TuTouch** and grant the Bluetooth permission prompt.
-2. Tap the host pill at the top of the screen to open **Paired devices**.
-3. Tap **Connect** next to your TV or PC (and optionally override its profile chip).
+1. Open **TuTouch** and grant the Bluetooth permissions (confirm the **"TuTouch Ready"** notification is showing).
+2. Tap the host pill at the top → tap **"Make phone visible for pairing (2 min)"** → tap **Allow**.
+3. On your target device, add/pair your phone from Bluetooth settings:
+   - **Samsung Tizen TV:** `Settings → General → External Device Manager → Input Device Manager → Bluetooth Device List`
+   - **LG webOS TV:** `Settings → General → Devices → External Devices → Connect Bluetooth Controller / Keyboard & Mouse`
+   - **Android TV / Google TV / Fire TV:** `Settings → Remotes & Accessories → Pair accessory`
+   - **Windows 10 / 11:** `Settings → Bluetooth & devices → Add device → Bluetooth` *(or `More devices and printer settings → Add a device` if your phone does not appear in the modern dialog)*
+   - **macOS / Linux:** Standard **Bluetooth Settings → Connect / Pair**
+4. Return to **TuTouch**, tap **Refresh** in **Paired devices**, and tap **Connect** next to your TV or PC.
 
 ---
 
@@ -32,11 +32,18 @@ TuTouch remembers your selected profile per Bluetooth MAC address and auto-detec
 | **Source** | Consumer `Menu` | `F6` | Consumer `Menu` | `Alt + Tab` |
 | **Menu** | Keyboard `Menu` | Consumer `Menu` | Keyboard `Menu` | Keyboard `Menu` |
 | **Vol − / Vol + / Mute** | Consumer Audio | `F9` / `F10` / `F8` | Consumer Audio | Consumer Audio |
-| **Media (Prev / Play / Next)** | Consumer Media | Consumer Media | Consumer Media | Consumer Media |
+| **Media (Prev / Play / Next)** | Consumer Media | `Left` / `Space` / `Right` | Consumer Media | Consumer Media |
 
 ---
 
 ## 3. Troubleshooting
+
+### Windows laptop always stays "Disconnected" when tapping Connect
+- Windows only checks whether your phone supports **Bluetooth HID (`00001124`)** at initial pairing time. If your phone was paired to your laptop *before* TuTouch was running, Windows never installed the Bluetooth HID driver.
+- **Fix:**
+  1. Remove/unpair your phone on Windows (`Settings → Bluetooth & devices → Devices → Remove device`) and **Forget** the laptop in Android Bluetooth settings.
+  2. Open **TuTouch** first, tap the top device pill → **"Make phone visible for pairing (2 min)"** → **Allow**.
+  3. Add your phone from Windows **`Add device → Bluetooth`** (or **`More devices and printer settings → Add a device`**), accept the PIN on both screens, then tap **Refresh → Connect** in TuTouch.
 
 ### TV connects, but buttons move the wrong way or do nothing
 - **Only one HID peripheral app at a time:** Android allows one registered `BluetoothHidDevice` app at a time. Close or uninstall any other Bluetooth remote/air-mouse app, toggle Bluetooth off and back on, and tap **Retry registration**.

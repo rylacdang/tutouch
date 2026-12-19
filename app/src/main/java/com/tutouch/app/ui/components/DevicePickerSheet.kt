@@ -1,7 +1,10 @@
 package com.tutouch.app.ui.components
 
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Computer
@@ -33,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,6 +82,19 @@ fun DevicePickerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val connectedAddress = (connectionState as? ConnectionState.Connected)?.host?.address
     var powerConfirmHost by remember { mutableStateOf<BondedHost?>(null) }
+    var discoverableStatus by remember { mutableStateOf<String?>(null) }
+
+    val discoverableLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode > 0) {
+            discoverableStatus =
+                "Phone is visible for ${result.resultCode}s — add this phone from your PC or TV Bluetooth settings now, then tap Refresh."
+            onRefresh()
+        } else {
+            discoverableStatus = "Visibility prompt was canceled."
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -174,7 +192,42 @@ fun DevicePickerSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            FilledTonalButton(
+                onClick = {
+                    val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
+                        putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, DISCOVERABLE_DURATION_SECONDS)
+                    }
+                    runCatching {
+                        discoverableLauncher.launch(intent)
+                    }.onFailure {
+                        discoverableStatus = "Unable to request Bluetooth visibility on this device."
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.BluetoothSearching,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Make phone visible for pairing (2 min)")
+            }
+
+            discoverableStatus?.let { status ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedButton(
                 onClick = {
@@ -190,7 +243,7 @@ fun DevicePickerSheet(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Pair new device in Bluetooth settings")
+                Text(text = "Open Android Bluetooth settings")
             }
         }
     }
@@ -373,3 +426,5 @@ private fun HostListItem(
         }
     }
 }
+
+private const val DISCOVERABLE_DURATION_SECONDS = 120
