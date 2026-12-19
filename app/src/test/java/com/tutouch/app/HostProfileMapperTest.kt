@@ -59,6 +59,22 @@ class HostProfileMapperTest {
     }
 
     @Test
+    fun samsungTizenProfileMapsMediaTransportKeysToKeyboardShortcuts() {
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_SPACE),
+            HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.PLAY_PAUSE),
+        )
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_RIGHT_ARROW),
+            HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.MEDIA_NEXT),
+        )
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_LEFT_ARROW),
+            HostProfile.SAMSUNG_TIZEN.mapAction(RemoteAction.MEDIA_PREV),
+        )
+    }
+
+    @Test
     fun lgWebOsProfileUsesEscapeBackAndConsumerHome() {
         assertEquals(
             HidCommand.KeyboardKey(HidConstants.KEY_ESCAPE),
@@ -91,13 +107,16 @@ class HostProfileMapperTest {
     }
 
     @Test
-    fun dpadAndMediaKeysResolveConsistentlyAcrossAllProfiles() {
+    fun dpadAndMediaKeysResolveConsistentlyAcrossProfiles() {
         HostProfile.entries.forEach { profile ->
             assertEquals(HidCommand.KeyboardKey(HidConstants.KEY_UP_ARROW), profile.mapAction(RemoteAction.DPAD_UP))
             assertEquals(HidCommand.KeyboardKey(HidConstants.KEY_DOWN_ARROW), profile.mapAction(RemoteAction.DPAD_DOWN))
             assertEquals(HidCommand.KeyboardKey(HidConstants.KEY_LEFT_ARROW), profile.mapAction(RemoteAction.DPAD_LEFT))
             assertEquals(HidCommand.KeyboardKey(HidConstants.KEY_RIGHT_ARROW), profile.mapAction(RemoteAction.DPAD_RIGHT))
             assertEquals(HidCommand.KeyboardKey(HidConstants.KEY_ENTER), profile.mapAction(RemoteAction.OK))
+        }
+
+        listOf(HostProfile.UNIVERSAL, HostProfile.LG_WEBOS, HostProfile.DESKTOP).forEach { profile ->
             assertEquals(HidCommand.ConsumerKey(HidConstants.CONSUMER_PLAY_PAUSE), profile.mapAction(RemoteAction.PLAY_PAUSE))
             assertEquals(HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_NEXT), profile.mapAction(RemoteAction.MEDIA_NEXT))
             assertEquals(HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_PREV), profile.mapAction(RemoteAction.MEDIA_PREV))
@@ -228,10 +247,17 @@ class HostProfileMapperTest {
     @Test
     fun notificationActionsResolveUsingActiveHostProfile() {
         assertEquals(
-            HidCommand.ConsumerKey(HidConstants.CONSUMER_PLAY_PAUSE),
+            HidCommand.KeyboardKey(HidConstants.KEY_SPACE),
             BluetoothHidService.resolveNotificationActionCommand(
                 BluetoothHidService.ACTION_PLAY_PAUSE,
                 HostProfile.SAMSUNG_TIZEN,
+            ),
+        )
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_PLAY_PAUSE),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_PLAY_PAUSE,
+                HostProfile.UNIVERSAL,
             ),
         )
         assertEquals(

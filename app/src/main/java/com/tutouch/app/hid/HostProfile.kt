@@ -106,9 +106,18 @@ enum class HostProfile(
             SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_F8)
             UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_MUTE)
         }
-        RemoteAction.PLAY_PAUSE -> HidCommand.ConsumerKey(HidConstants.CONSUMER_PLAY_PAUSE)
-        RemoteAction.MEDIA_NEXT -> HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_NEXT)
-        RemoteAction.MEDIA_PREV -> HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_PREV)
+        RemoteAction.PLAY_PAUSE -> when (this) {
+            SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_SPACE)
+            UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_PLAY_PAUSE)
+        }
+        RemoteAction.MEDIA_NEXT -> when (this) {
+            SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_RIGHT_ARROW)
+            UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_NEXT)
+        }
+        RemoteAction.MEDIA_PREV -> when (this) {
+            SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_LEFT_ARROW)
+            UNIVERSAL, LG_WEBOS, DESKTOP -> HidCommand.ConsumerKey(HidConstants.CONSUMER_SCAN_PREV)
+        }
 
         RemoteAction.APP_SWITCH -> when (this) {
             SAMSUNG_TIZEN -> HidCommand.KeyboardKey(HidConstants.KEY_F5)
