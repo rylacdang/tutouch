@@ -5,6 +5,7 @@
 -keep public class com.tutouch.app.MainActivity
 -keep public class com.tutouch.app.bluetooth.BluetoothHidService
 -keep public class com.tutouch.app.bluetooth.TuTouchTileService
+-keep public class com.tutouch.app.widget.TuTouchWidgetProvider
 -keep class com.tutouch.app.bluetooth.BluetoothHidService$LocalBinder { *; }
 
 # Keep enum entries used for persisted HostProfile IDs and RemoteAction dispatch

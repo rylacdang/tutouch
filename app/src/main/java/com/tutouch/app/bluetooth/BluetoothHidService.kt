@@ -23,6 +23,7 @@ import com.tutouch.app.hid.HidCommand
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.RemoteAction
+import com.tutouch.app.widget.TuTouchWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,9 +61,13 @@ class BluetoothHidService : Service() {
             settingsRepository.settingsFlow.collect { settings ->
                 val controlsChanged =
                     latestSettings.notificationMediaControls != settings.notificationMediaControls
+                val lastHostChanged = latestSettings.lastHostName != settings.lastHostName
                 latestSettings = settings
                 if (isForegroundStarted && controlsChanged) {
                     updateNotification(hidManager.connectionState.value)
+                }
+                if (lastHostChanged) {
+                    TuTouchWidgetProvider.requestWidgetUpdate(applicationContext)
                 }
             }
         }
@@ -71,6 +76,7 @@ class BluetoothHidService : Service() {
             hidManager.connectionState.collect { state ->
                 _liveConnectionState.value = state
                 requestTileRefresh()
+                TuTouchWidgetProvider.requestWidgetUpdate(applicationContext)
                 if (isForegroundStarted) {
                     updateNotification(state)
                 }
@@ -82,6 +88,8 @@ class BluetoothHidService : Service() {
         when (intent?.action) {
             ACTION_PLAY_PAUSE,
             ACTION_MUTE,
+            ACTION_VOLUME_DOWN,
+            ACTION_VOLUME_UP,
             -> {
                 val action = intent.action ?: return START_STICKY
                 dispatchNotificationAction(action)
@@ -134,6 +142,7 @@ class BluetoothHidService : Service() {
         hidManager.stop()
         _liveConnectionState.value = ConnectionState.Disconnected
         requestTileRefresh()
+        TuTouchWidgetProvider.requestWidgetUpdate(applicationContext)
         stopForegroundCompat()
         super.onDestroy()
     }
@@ -337,6 +346,8 @@ class BluetoothHidService : Service() {
         const val ACTION_STOP = "com.tutouch.app.action.STOP"
         const val ACTION_PLAY_PAUSE = "com.tutouch.app.action.PLAY_PAUSE"
         const val ACTION_MUTE = "com.tutouch.app.action.MUTE"
+        const val ACTION_VOLUME_DOWN = "com.tutouch.app.action.VOLUME_DOWN"
+        const val ACTION_VOLUME_UP = "com.tutouch.app.action.VOLUME_UP"
         const val ACTION_CONNECT_LAST = "com.tutouch.app.action.CONNECT_LAST"
 
         private val _liveConnectionState =
@@ -349,6 +360,8 @@ class BluetoothHidService : Service() {
         ): HidCommand? = when (action) {
             ACTION_PLAY_PAUSE -> profile.mapAction(RemoteAction.PLAY_PAUSE)
             ACTION_MUTE -> profile.mapAction(RemoteAction.MUTE)
+            ACTION_VOLUME_DOWN -> profile.mapAction(RemoteAction.VOLUME_DOWN)
+            ACTION_VOLUME_UP -> profile.mapAction(RemoteAction.VOLUME_UP)
             else -> null
         }
 

@@ -3,4 +3,15 @@
     <string name="notification_channel_hid_name">Bluetooth HID Connection</string>
     <string name="notification_channel_hid_description">Keeps your phone connected as a wireless mouse, keyboard, and remote.</string>
     <string name="tile_tutouch_label">TuTouch</string>
+    <string name="widget_name">TuTouch Quick Remote</string>
+    <string name="widget_description">Quickly reconnect, mute, play/pause, and adjust volume from your home screen.</string>
+    <string name="widget_status_connected">Connected</string>
+    <string name="widget_status_connecting">Connecting…</string>
+    <string name="widget_status_disconnected">Disconnected</string>
+    <string name="widget_action_connect">Connect</string>
+    <string name="widget_action_disconnect">Disconnect</string>
+    <string name="widget_action_vol_down">Volume down</string>
+    <string name="widget_action_vol_up">Volume up</string>
+    <string name="widget_action_mute">Mute</string>
+    <string name="widget_action_play_pause">Play or pause</string>
 </resources>

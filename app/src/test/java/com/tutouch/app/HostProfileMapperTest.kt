@@ -279,6 +279,34 @@ class HostProfileMapperTest {
                 HostProfile.UNIVERSAL,
             ),
         )
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_F9),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_VOLUME_DOWN,
+                HostProfile.SAMSUNG_TIZEN,
+            ),
+        )
+        assertEquals(
+            HidCommand.KeyboardKey(HidConstants.KEY_F10),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_VOLUME_UP,
+                HostProfile.SAMSUNG_TIZEN,
+            ),
+        )
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_VOLUME_DOWN),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_VOLUME_DOWN,
+                HostProfile.DESKTOP,
+            ),
+        )
+        assertEquals(
+            HidCommand.ConsumerKey(HidConstants.CONSUMER_VOLUME_UP),
+            BluetoothHidService.resolveNotificationActionCommand(
+                BluetoothHidService.ACTION_VOLUME_UP,
+                HostProfile.DESKTOP,
+            ),
+        )
         assertNull(
             BluetoothHidService.resolveNotificationActionCommand(
                 "com.tutouch.app.action.UNKNOWN",

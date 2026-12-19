@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="12dp">
+
+    <!-- Top status header + pill connection toggle -->
+    <LinearLayout
+        android:id="@+id/widget_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_status_led"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_led_disconnected" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_host_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textColor="#F4F1EA"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/widget_status_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_status_disconnected"
+                android:textColor="#8C867D"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_btn_connect"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/widget_chip_connect_bg"
+            android:clickable="true"
+            android:contentDescription="@string/widget_action_connect"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/widget_action_connect"
+            android:textColor="#F0E8DA"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="10dp"
+        android:background="#262420"
+        android:contentDescription="@null" />
+
+    <!-- Bottom hardware deck: Unified Volume Rocker | Mute | Signature Vermilion Play/Pause -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <!-- Unified Volume Rocker Pill -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1.75"
+            android:background="@drawable/widget_rocker_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="3dp">
+
+            <ImageButton
+                android:id="@+id/widget_btn_vol_down"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/widget_rocker_half_bg"
+                android:contentDescription="@string/widget_action_vol_down"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_vol_down" />
+
+            <ImageView
+                android:layout_width="1dp"
+                android:layout_height="20dp"
+                android:background="#35322D"
+                android:contentDescription="@null" />
+
+            <ImageButton
+                android:id="@+id/widget_btn_vol_up"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/widget_rocker_half_bg"
+                android:contentDescription="@string/widget_action_vol_up"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_vol_up" />
+        </LinearLayout>
+
+        <!-- Tactile Mute Key -->
+        <ImageButton
+            android:id="@+id/widget_btn_mute"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="0.88"
+            android:background="@drawable/widget_keycap_bg"
+            android:contentDescription="@string/widget_action_mute"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_mute" />
+
+        <!-- Signature Signal Vermilion Play / Pause Key -->
+        <ImageButton
+            android:id="@+id/widget_btn_play_pause"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.05"
+            android:background="@drawable/widget_primary_bg"
+            android:contentDescription="@string/widget_action_play_pause"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_play_pause" />
+    </LinearLayout>
+</LinearLayout>
