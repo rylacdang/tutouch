@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.KeyCodeMapper
+import com.tutouch.app.hid.QuickShortcut
 import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlinx.coroutines.delay
@@ -93,6 +94,7 @@ private data class InputFeedback(
 @Composable
 fun KeyboardSheet(
     hapticsEnabled: Boolean,
+    quickShortcuts: List<QuickShortcut>,
     onTapKey: (keyCode: Int, modifiers: Int) -> Unit,
     onTapRemoteAction: (RemoteAction) -> Unit,
     onSendTextBatch: (text: String) -> Unit,
@@ -682,43 +684,26 @@ fun KeyboardSheet(
                 )
             }
 
-            // Quick PC & browser shortcuts row 4
+            // Customizable quick PC & media shortcuts row 4
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SheetKeycap(
-                    label = "Alt+Tab",
-                    onClick = {
-                        triggerHaptic()
-                        onTapKey(HidConstants.KEY_TAB, HidConstants.MOD_LEFT_ALT)
-                    },
-                    modifier = Modifier.weight(1.1f),
-                )
-                SheetKeycap(
-                    label = "F11",
-                    onClick = {
-                        triggerHaptic()
-                        onTapKey(HidConstants.KEY_F11, HidConstants.MOD_NONE)
-                    },
-                    modifier = Modifier.weight(0.85f),
-                )
-                SheetKeycap(
-                    label = "Ctrl+W",
-                    onClick = {
-                        triggerHaptic()
-                        onTapKey(HidConstants.KEY_A + ('w' - 'a'), HidConstants.MOD_LEFT_CTRL)
-                    },
-                    modifier = Modifier.weight(1.05f),
-                )
-                SheetKeycap(
-                    label = "Win+L",
-                    onClick = {
-                        triggerHaptic()
-                        onTapKey(HidConstants.KEY_A + ('l' - 'a'), HidConstants.MOD_LEFT_GUI)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
+                val activeShortcuts = if (quickShortcuts.size >= QuickShortcut.SLOT_COUNT) {
+                    quickShortcuts.take(QuickShortcut.SLOT_COUNT)
+                } else {
+                    QuickShortcut.DEFAULT_SLOTS
+                }
+                activeShortcuts.forEach { shortcut ->
+                    SheetKeycap(
+                        label = shortcut.label,
+                        onClick = {
+                            triggerHaptic()
+                            onTapKey(shortcut.keyCode, shortcut.modifiers)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             }
         }

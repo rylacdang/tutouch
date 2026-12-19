@@ -24,9 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,10 +40,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HostProfile
+import com.tutouch.app.hid.QuickShortcut
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,12 +75,15 @@ fun SettingsScreen(
     onKeepScreenAwakeChange: (Boolean) -> Unit,
     onNotificationMediaControlsChange: (Boolean) -> Unit,
     onShowPresenterModeChange: (Boolean) -> Unit,
+    onQuickShortcutSlotChange: (Int, QuickShortcut) -> Unit,
+    onResetQuickShortcuts: () -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val appVersionName = remember(context) { readAppVersionName(context) }
+    var editingShortcutSlot by remember { mutableStateOf<Int?>(null) }
 
     // Honor native Android Back button and predictive back gesture
     BackHandler(onBack = onBack)
@@ -236,6 +246,68 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Keyboard shortcuts",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Text(
+                        text = "Customize the 4 quick shortcut keys in the Keyboard sheet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (settings.quickShortcuts != QuickShortcut.DEFAULT_SLOTS) {
+                    TextButton(onClick = onResetQuickShortcuts) {
+                        Text(text = "Reset")
+                    }
+                }
+            }
+
+            settings.quickShortcuts.take(QuickShortcut.SLOT_COUNT).forEachIndexed { index, shortcut ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .clickable { editingShortcutSlot = index }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Slot ${index + 1} · ${shortcut.label}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = shortcut.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Change shortcut slot ${index + 1}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
             SectionHeading(
                 title = "Background reliability",
                 subtitle = "On HiOS, MIUI/HyperOS, OneUI, ColorOS, or FunTouchOS, set TuTouch battery usage to Unrestricted so Bluetooth HID stays connected when the screen dims.",
@@ -344,6 +416,63 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    editingShortcutSlot?.let { slotIndex ->
+        val currentSelection = settings.quickShortcuts.getOrNull(slotIndex)
+            ?: QuickShortcut.DEFAULT_SLOTS[slotIndex]
+        AlertDialog(
+            onDismissRequest = { editingShortcutSlot = null },
+            title = {
+                Text(text = "Choose shortcut · Slot ${slotIndex + 1}")
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    QuickShortcut.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onQuickShortcutSlotChange(slotIndex, option)
+                                    editingShortcutSlot = null
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = option == currentSelection,
+                                onClick = {
+                                    onQuickShortcutSlotChange(slotIndex, option)
+                                    editingShortcutSlot = null
+                                },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = option.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { editingShortcutSlot = null }) {
+                    Text(text = "Close")
+                }
+            },
+        )
     }
 }
 

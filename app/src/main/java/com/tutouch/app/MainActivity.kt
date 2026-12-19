@@ -194,6 +194,8 @@ private fun TuTouchAppShell(
                         onKeepScreenAwakeChange = viewModel::setKeepScreenAwake,
                         onNotificationMediaControlsChange = viewModel::setNotificationMediaControls,
                         onShowPresenterModeChange = viewModel::setShowPresenterMode,
+                        onQuickShortcutSlotChange = viewModel::setQuickShortcutSlot,
+                        onResetQuickShortcuts = viewModel::resetQuickShortcuts,
                         onHapticFeedbackChange = viewModel::setHapticFeedback,
                         onBack = { isSettingsOpen = false },
                     )
@@ -254,6 +256,7 @@ private fun TuTouchAppShell(
             if (isKeyboardOpen) {
                 KeyboardSheet(
                     hapticsEnabled = uiState.settings.hapticFeedback,
+                    quickShortcuts = uiState.settings.quickShortcuts,
                     onTapKey = viewModel::tapKeyCode,
                     onTapRemoteAction = viewModel::tapRemoteAction,
                     onSendTextBatch = viewModel::sendTextBatch,

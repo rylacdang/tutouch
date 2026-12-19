@@ -17,6 +17,7 @@ import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.KeyCodeMapper
+import com.tutouch.app.hid.QuickShortcut
 import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.sensor.GyroAirMouseEngine
 import kotlinx.coroutines.Job
@@ -288,6 +289,18 @@ class RemoteViewModel(
     fun setShowPresenterMode(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setShowPresenterMode(enabled)
+        }
+    }
+
+    fun setQuickShortcutSlot(slotIndex: Int, shortcut: QuickShortcut) {
+        viewModelScope.launch {
+            settingsRepository.setQuickShortcutSlot(slotIndex, shortcut)
+        }
+    }
+
+    fun resetQuickShortcuts() {
+        viewModelScope.launch {
+            settingsRepository.resetQuickShortcuts()
         }
     }
 
