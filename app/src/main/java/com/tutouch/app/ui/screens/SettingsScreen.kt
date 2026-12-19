@@ -620,8 +620,8 @@ private fun readAppVersionName(context: Context): String = runCatching {
         @Suppress("DEPRECATION")
         context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    info.versionName?.takeIf { it.isNotBlank() } ?: "1.2.0"
-}.getOrDefault("1.2.0")
+    info.versionName?.takeIf { it.isNotBlank() } ?: "1.3.0"
+}.getOrDefault("1.3.0")
 
 private fun openBatteryOptimizationSettings(context: Context) {
     val batteryIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {

@@ -4,6 +4,23 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
+## [1.3.0] — 2026-12-19
+
+Presenter & productivity update (`versionCode = 4`) — Samsung Tizen TV media playback fixes, Slides Presenter Mode, customizable Keyboard shortcuts, two-finger horizontal scrolling, a dark hardware Home Screen widget, and easier 1-tap Bluetooth visibility for PC & TV pairing.
+
+### Added
+- **Presenter Mode (`Slides`):** Dedicated presentation clicker stage with oversized **Next Slide** and **Previous Slide** controls, **Start (`F5`)**, **Black Screen (`B`)**, **End (`Esc`)**, **Hold to Aim Pointer** (Air Mouse laser pointer), and **Click** — automatically shown for Desktop hosts (keeping TV screens uncluttered) with an optional Settings override for all devices.
+- **Customizable Keyboard Shortcuts:** Choose your favorite 4 one-tap shortcuts from a curated 12-action catalog (`Alt+Tab`, `F11`, `Ctrl+W`, `Win+L`, `Reopen (Ctrl+Shift+T)`, `Alt+F4`, `Undo (Ctrl+Z)`, `New Tab`, and YouTube `-10s (J)` / `Play (K)` / `+10s (L)` / `CC (C)`) in **Settings → Keyboard shortcuts**, with 1-tap Reset.
+- **Two-Finger Horizontal Scroll (`Shift + Wheel`):** Swipe left or right with two fingers on the Touchpad to pan wide webpages, spreadsheets, and timelines smoothly alongside vertical scroll and pinch-to-zoom, with a Settings toggle and zero HID descriptor changes.
+- **Home Screen Quick Remote Widget:** Resizable 4×2 Obsidian/Sand/Vermilion widget displaying live connection status LED, host name, 1-tap **Connect / Disconnect**, pill **Volume Rocker**, **Mute**, and **Play/Pause** controls.
+- **In-App "Make Phone Visible for Pairing (2 min)":** Requests Bluetooth discoverability directly inside **Paired devices** so Windows, macOS, and Smart TVs detect TuTouch's Bluetooth HID service reliably during initial pairing, alongside an updated Windows/TV pairing guide in `docs/PAIRING.md`.
+
+### Fixed
+- **Samsung Tizen TV Media Playback Controls:** Mapped `Play/Pause` (`Space`), `Previous` (`Left Arrow`), and `Next` (`Right Arrow`) for the **Samsung Tizen TV** profile so both in-app media keys and notification/widget playback buttons work on Samsung Smart TVs (including YouTube TV).
+- **Two-Finger Gesture & Modified Wheel Reliability:** Improved 2-finger pinch vs scroll locking using signed net finger travel and continuous `Shift` / `Ctrl` modifier hold across horizontal scrolling and pinch-to-zoom gestures.
+
+---
+
 ## [1.2.0] — 2026-12-15
 
 Power ergonomics update (`versionCode = 3`) — voice-to-TV dictation, elder-friendly big-button Numpad, notification shade & Quick Settings control, trackpad acceleration + pinch-to-zoom, and guarded Power/Search shortcuts.
