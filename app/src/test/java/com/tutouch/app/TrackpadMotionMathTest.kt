@@ -80,8 +80,21 @@ class TrackpadMotionMathTest {
         assertEquals(
             TwoFingerGesture.PINCH,
             TrackpadMotionMath.decideTwoFingerGesture(
-                absSpanTravelDp = 12.0f,
+                absSpanTravelDp = 16.0f,
                 absScrollTravelDp = 4.0f,
+            ),
+        )
+    }
+
+    @Test
+    fun slightSingleFingerLeadBelowPinchThresholdDoesNotFalseLockToPinch() {
+        assertEquals(
+            TwoFingerGesture.UNDECIDED,
+            TrackpadMotionMath.decideTwoFingerGesture(
+                absSpanTravelDp = 10.0f,
+                absScrollTravelDp = 1.0f,
+                absHorizontalTravelDp = 5.0f,
+                horizontalScrollEnabled = true,
             ),
         )
     }
@@ -100,6 +113,54 @@ class TrackpadMotionMathTest {
             TrackpadMotionMath.decideTwoFingerGesture(
                 absSpanTravelDp = 9.0f,
                 absScrollTravelDp = 8.5f,
+            ),
+        )
+    }
+
+    @Test
+    fun twoFingerGestureLocksToHorizontalScrollWhenHorizontalDragDominates() {
+        assertEquals(
+            TwoFingerGesture.HORIZONTAL_SCROLL,
+            TrackpadMotionMath.decideTwoFingerGesture(
+                absSpanTravelDp = 3.0f,
+                absScrollTravelDp = 4.0f,
+                absHorizontalTravelDp = 12.0f,
+                horizontalScrollEnabled = true,
+            ),
+        )
+    }
+
+    @Test
+    fun twoFingerGestureIgnoresHorizontalScrollWhenToggleIsDisabled() {
+        assertEquals(
+            TwoFingerGesture.UNDECIDED,
+            TrackpadMotionMath.decideTwoFingerGesture(
+                absSpanTravelDp = 2.0f,
+                absScrollTravelDp = 3.0f,
+                absHorizontalTravelDp = 14.0f,
+                horizontalScrollEnabled = false,
+            ),
+        )
+        assertEquals(
+            TwoFingerGesture.SCROLL,
+            TrackpadMotionMath.decideTwoFingerGesture(
+                absSpanTravelDp = 2.0f,
+                absScrollTravelDp = 9.0f,
+                absHorizontalTravelDp = 18.0f,
+                horizontalScrollEnabled = false,
+            ),
+        )
+    }
+
+    @Test
+    fun pinchStillWinsOverHorizontalTravelWhenSpanDominates() {
+        assertEquals(
+            TwoFingerGesture.PINCH,
+            TrackpadMotionMath.decideTwoFingerGesture(
+                absSpanTravelDp = 16.0f,
+                absScrollTravelDp = 2.0f,
+                absHorizontalTravelDp = 10.0f,
+                horizontalScrollEnabled = true,
             ),
         )
     }

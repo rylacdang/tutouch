@@ -45,6 +45,7 @@ data class UserSettings(
     val hardwareVolumeKeys: Boolean = true,
     val keepScreenAwake: Boolean = true,
     val reverseScroll: Boolean = false,
+    val horizontalScroll: Boolean = true,
     val pointerAcceleration: Boolean = true,
     val notificationMediaControls: Boolean = true,
     val showPresenterMode: Boolean = false,
@@ -120,6 +121,7 @@ class SettingsRepository(
             hardwareVolumeKeys = prefs[KEY_HARDWARE_VOLUME_KEYS] ?: true,
             keepScreenAwake = prefs[KEY_KEEP_SCREEN_AWAKE] ?: true,
             reverseScroll = prefs[KEY_REVERSE_SCROLL] ?: false,
+            horizontalScroll = prefs[KEY_HORIZONTAL_SCROLL] ?: true,
             pointerAcceleration = prefs[KEY_POINTER_ACCELERATION] ?: true,
             notificationMediaControls = prefs[KEY_NOTIFICATION_MEDIA_CONTROLS] ?: true,
             showPresenterMode = prefs[KEY_SHOW_PRESENTER_MODE] ?: false,
@@ -202,6 +204,12 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setHorizontalScroll(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_HORIZONTAL_SCROLL] = enabled
+        }
+    }
+
     suspend fun setPointerAcceleration(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[KEY_POINTER_ACCELERATION] = enabled
@@ -249,6 +257,7 @@ class SettingsRepository(
         private val KEY_HARDWARE_VOLUME_KEYS = booleanPreferencesKey("hardware_volume_keys")
         private val KEY_KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
         private val KEY_REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")
+        private val KEY_HORIZONTAL_SCROLL = booleanPreferencesKey("horizontal_scroll")
         private val KEY_POINTER_ACCELERATION = booleanPreferencesKey("pointer_acceleration")
         private val KEY_NOTIFICATION_MEDIA_CONTROLS = booleanPreferencesKey("notification_media_controls")
         private val KEY_SHOW_PRESENTER_MODE = booleanPreferencesKey("show_presenter_mode")

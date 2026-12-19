@@ -77,6 +77,7 @@ class RemoteViewModel(
     private val activeBatchJobs = mutableSetOf<Job>()
     private val pinchZoomMutex = Mutex()
     private val activeZoomJobs = mutableSetOf<Job>()
+    private var heldScrollModifier: Int = HidConstants.MOD_NONE
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -274,6 +275,12 @@ class RemoteViewModel(
         }
     }
 
+    fun setHorizontalScroll(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHorizontalScroll(enabled)
+        }
+    }
+
     fun setPointerAcceleration(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setPointerAcceleration(enabled)
@@ -356,29 +363,57 @@ class RemoteViewModel(
         hidService?.sendMouseReport(buttons = buttons, dx = 0, dy = 0, wheel = adjustedWheel)
     }
 
+    fun sendMouseHorizontalScroll(wheel: Int) {
+        val adjustedWheel = _uiState.value.settings.applyScrollDirection(wheel).coerceIn(-6, 6)
+        if (adjustedWheel == 0) return
+        sendModifiedMouseWheel(
+            modifiers = HidConstants.MOD_LEFT_SHIFT,
+            wheel = adjustedWheel,
+        )
+    }
+
     fun sendPinchZoom(step: Int) {
         val clampedStep = step.coerceIn(-4, 4)
         if (clampedStep == 0) return
+        sendModifiedMouseWheel(
+            modifiers = HidConstants.MOD_LEFT_CTRL,
+            wheel = clampedStep,
+        )
+    }
 
+    fun endModifiedScrollGesture() {
         lateinit var job: Job
         job = viewModelScope.launch {
             pinchZoomMutex.withLock {
-                try {
-                    hidService?.sendKeyboardPress(
-                        keyCode = HidConstants.KEY_NONE,
-                        modifiers = HidConstants.MOD_LEFT_CTRL,
-                    )
-                    delay(ZOOM_MODIFIER_SETTLE_MS)
-                    hidService?.sendMouseReport(
-                        buttons = effectiveMouseButtons(),
-                        dx = 0,
-                        dy = 0,
-                        wheel = clampedStep,
-                    )
+                if (heldScrollModifier != HidConstants.MOD_NONE) {
                     delay(ZOOM_MODIFIER_HOLD_MS)
-                } finally {
+                    heldScrollModifier = HidConstants.MOD_NONE
                     hidService?.sendKeyboardRelease()
                 }
+            }
+        }
+        activeZoomJobs.add(job)
+        job.invokeOnCompletion { activeZoomJobs.remove(job) }
+    }
+
+    private fun sendModifiedMouseWheel(modifiers: Int, wheel: Int) {
+        lateinit var job: Job
+        job = viewModelScope.launch {
+            pinchZoomMutex.withLock {
+                if (heldScrollModifier != modifiers) {
+                    heldScrollModifier = modifiers
+                    hidService?.sendKeyboardPress(
+                        keyCode = HidConstants.KEY_NONE,
+                        modifiers = modifiers,
+                    )
+                    delay(ZOOM_MODIFIER_SETTLE_MS)
+                }
+                hidService?.sendMouseReport(
+                    buttons = effectiveMouseButtons(),
+                    dx = 0,
+                    dy = 0,
+                    wheel = wheel,
+                )
             }
         }
         activeZoomJobs.add(job)
@@ -488,6 +523,10 @@ class RemoteViewModel(
     private fun cancelActiveZoomJobs() {
         activeZoomJobs.toList().forEach { it.cancel() }
         activeZoomJobs.clear()
+        if (heldScrollModifier != HidConstants.MOD_NONE) {
+            heldScrollModifier = HidConstants.MOD_NONE
+            hidService?.sendKeyboardRelease()
+        }
     }
 
     private fun effectiveMouseButtons(): Int =
@@ -582,7 +621,7 @@ class RemoteViewModel(
         private const val LONG_BATCH_THRESHOLD = 20
         private const val LONG_BATCH_KEY_HOLD_MS = 22L
         private const val LONG_BATCH_KEY_GAP_MS = 24L
-        private const val ZOOM_MODIFIER_SETTLE_MS = 12L
-        private const val ZOOM_MODIFIER_HOLD_MS = 18L
+        private const val ZOOM_MODIFIER_SETTLE_MS = 45L
+        private const val ZOOM_MODIFIER_HOLD_MS = 25L
     }
 }

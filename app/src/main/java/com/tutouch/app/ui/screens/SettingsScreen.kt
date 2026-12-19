@@ -67,6 +67,7 @@ fun SettingsScreen(
     onTouchpadSensitivityChange: (Float) -> Unit,
     onScrollSensitivityChange: (Float) -> Unit,
     onReverseScrollChange: (Boolean) -> Unit,
+    onHorizontalScrollChange: (Boolean) -> Unit,
     onPointerAccelerationChange: (Boolean) -> Unit,
     onGyroSensitivityChange: (Float) -> Unit,
     onDefaultProfileChange: (HostProfile) -> Unit,
@@ -154,9 +155,15 @@ fun SettingsScreen(
             )
             ToggleRow(
                 title = "Reverse two-finger scroll",
-                subtitle = "Flip vertical scroll direction to match your TV, Windows, or macOS preference.",
+                subtitle = "Flip scroll direction to match your TV, Windows, or macOS preference.",
                 checked = settings.reverseScroll,
                 onCheckedChange = onReverseScrollChange,
+            )
+            ToggleRow(
+                title = "Horizontal two-finger scroll",
+                subtitle = "Swipe left or right with two fingers to pan wide pages and spreadsheets (Shift + Wheel).",
+                checked = settings.horizontalScroll,
+                onCheckedChange = onHorizontalScrollChange,
             )
             ToggleRow(
                 title = "Pointer acceleration",
