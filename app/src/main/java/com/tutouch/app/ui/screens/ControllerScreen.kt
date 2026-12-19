@@ -30,6 +30,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +98,7 @@ import kotlin.math.abs
 fun ControllerScreen(
     mode: ControllerMode,
     activeProfile: HostProfile,
+    showPresenterMode: Boolean,
     touchpadSensitivity: Float,
     scrollSensitivity: Float,
     pointerAcceleration: Boolean,
@@ -107,6 +111,7 @@ fun ControllerScreen(
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
     onTapAction: (RemoteAction) -> Unit,
+    onTapKey: (keyCode: Int, modifiers: Int) -> Unit,
     onMouseMove: (dx: Int, dy: Int) -> Unit,
     onMouseScroll: (wheel: Int) -> Unit,
     onPinchZoom: (step: Int) -> Unit,
@@ -118,6 +123,9 @@ fun ControllerScreen(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
+    val presenterVisible = showPresenterMode ||
+        activeProfile == HostProfile.DESKTOP ||
+        mode == ControllerMode.PRESENTER
 
     Column(
         modifier = modifier
@@ -125,9 +133,10 @@ fun ControllerScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Stable full-width D-Pad / Touchpad mode switcher (never jumps width between modes)
+        // Stable full-width mode switcher (shows Slides tab for Desktop hosts or when enabled)
         StageModeSwitch(
             mode = mode,
+            showPresenter = presenterVisible,
             onModeChange = { next ->
                 if (hapticsEnabled) {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -143,41 +152,56 @@ fun ControllerScreen(
                 .weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            if (mode == ControllerMode.DPAD) {
-                DPadStage(
-                    hapticsEnabled = hapticsEnabled,
-                    onActionDown = onActionDown,
-                    onActionUp = onActionUp,
-                    onTapAction = onTapAction,
-                )
-            } else {
-                TrackpadStage(
-                    touchpadSensitivity = touchpadSensitivity,
-                    scrollSensitivity = scrollSensitivity,
-                    pointerAcceleration = pointerAcceleration,
-                    isDragLocked = isDragLocked,
-                    hasGyroscope = hasGyroscope,
-                    isAirMouseActive = isAirMouseActive,
-                    hapticsEnabled = hapticsEnabled,
-                    onMouseMove = onMouseMove,
-                    onMouseScroll = onMouseScroll,
-                    onPinchZoom = onPinchZoom,
-                    onMouseClick = onMouseClick,
-                    onMouseButtonChange = onMouseButtonChange,
-                    onToggleDragLock = {
-                        if (hapticsEnabled) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onToggleDragLock()
-                    },
-                    onSetAirMouseActive = onSetAirMouseActive,
-                    onToggleAirMouse = {
-                        if (hapticsEnabled) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onToggleAirMouse()
-                    },
-                )
+            when (mode) {
+                ControllerMode.DPAD -> {
+                    DPadStage(
+                        hapticsEnabled = hapticsEnabled,
+                        onActionDown = onActionDown,
+                        onActionUp = onActionUp,
+                        onTapAction = onTapAction,
+                    )
+                }
+
+                ControllerMode.TRACKPAD -> {
+                    TrackpadStage(
+                        touchpadSensitivity = touchpadSensitivity,
+                        scrollSensitivity = scrollSensitivity,
+                        pointerAcceleration = pointerAcceleration,
+                        isDragLocked = isDragLocked,
+                        hasGyroscope = hasGyroscope,
+                        isAirMouseActive = isAirMouseActive,
+                        hapticsEnabled = hapticsEnabled,
+                        onMouseMove = onMouseMove,
+                        onMouseScroll = onMouseScroll,
+                        onPinchZoom = onPinchZoom,
+                        onMouseClick = onMouseClick,
+                        onMouseButtonChange = onMouseButtonChange,
+                        onToggleDragLock = {
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onToggleDragLock()
+                        },
+                        onSetAirMouseActive = onSetAirMouseActive,
+                        onToggleAirMouse = {
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onToggleAirMouse()
+                        },
+                    )
+                }
+
+                ControllerMode.PRESENTER -> {
+                    PresenterStage(
+                        hasGyroscope = hasGyroscope,
+                        isAirMouseActive = isAirMouseActive,
+                        hapticsEnabled = hapticsEnabled,
+                        onTapKey = onTapKey,
+                        onMouseButtonChange = onMouseButtonChange,
+                        onSetAirMouseActive = onSetAirMouseActive,
+                    )
+                }
             }
         }
 
@@ -201,6 +225,7 @@ fun ControllerScreen(
 @Composable
 private fun StageModeSwitch(
     mode: ControllerMode,
+    showPresenter: Boolean,
     onModeChange: (ControllerMode) -> Unit,
 ) {
     Surface(
@@ -222,6 +247,7 @@ private fun StageModeSwitch(
                 label = "D-Pad",
                 icon = Icons.Rounded.Gamepad,
                 selected = mode == ControllerMode.DPAD,
+                compact = showPresenter,
                 onClick = { onModeChange(ControllerMode.DPAD) },
                 modifier = Modifier.weight(1f),
             )
@@ -229,9 +255,20 @@ private fun StageModeSwitch(
                 label = "Touchpad",
                 icon = Icons.Rounded.TouchApp,
                 selected = mode == ControllerMode.TRACKPAD,
+                compact = showPresenter,
                 onClick = { onModeChange(ControllerMode.TRACKPAD) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(if (showPresenter) 1.12f else 1f),
             )
+            if (showPresenter) {
+                ModeSegmentButton(
+                    label = "Slides",
+                    icon = Icons.Rounded.Slideshow,
+                    selected = mode == ControllerMode.PRESENTER,
+                    compact = true,
+                    onClick = { onModeChange(ControllerMode.PRESENTER) },
+                    modifier = Modifier.weight(0.95f),
+                )
+            }
         }
     }
 }
@@ -241,6 +278,7 @@ private fun ModeSegmentButton(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -266,17 +304,17 @@ private fun ModeSegmentButton(
                 contentDescription = "$label mode"
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = if (compact) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(if (compact) 16.dp else 18.dp),
             tint = if (selected) MaterialTheme.colorScheme.primary else contentColor,
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(if (compact) 5.dp else 8.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
@@ -284,6 +322,287 @@ private fun ModeSegmentButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun PresenterStage(
+    hasGyroscope: Boolean,
+    isAirMouseActive: Boolean,
+    hapticsEnabled: Boolean,
+    onTapKey: (keyCode: Int, modifiers: Int) -> Unit,
+    onMouseButtonChange: (buttonMask: Int, pressed: Boolean) -> Unit,
+    onSetAirMouseActive: (Boolean) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+
+    fun triggerClickHaptic() {
+        if (hapticsEnabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Slideshow utility bar: Start (F5) · Black Screen (B) · End (Esc)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PresenterUtilityKey(
+                label = "Start (F5)",
+                icon = Icons.Rounded.PlayArrow,
+                iconTint = MaterialTheme.colorScheme.primary,
+                onClick = {
+                    triggerClickHaptic()
+                    onTapKey(HidConstants.KEY_F5, HidConstants.MOD_NONE)
+                },
+                modifier = Modifier.weight(1.1f),
+            )
+            PresenterUtilityKey(
+                label = "Black (B)",
+                icon = Icons.Rounded.DarkMode,
+                iconTint = MaterialTheme.colorScheme.secondary,
+                onClick = {
+                    triggerClickHaptic()
+                    onTapKey(HidConstants.KEY_A + ('b' - 'a'), HidConstants.MOD_NONE)
+                },
+                modifier = Modifier.weight(1f),
+            )
+            PresenterUtilityKey(
+                label = "End (Esc)",
+                icon = Icons.Rounded.Close,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = {
+                    triggerClickHaptic()
+                    onTapKey(HidConstants.KEY_ESCAPE, HidConstants.MOD_NONE)
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // Secondary Previous Slide actuator (distinct size & surface for eyes-free feel)
+        TactileHoldKey(
+            contentDescriptionText = "Previous slide",
+            shape = MaterialTheme.shapes.large,
+            containerColor = TuTouchTokens.colors.keycapResting,
+            pressedColor = TuTouchTokens.colors.keycapPressed,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            hapticsEnabled = hapticsEnabled,
+            repeatable = false,
+            onDown = { onTapKey(HidConstants.KEY_LEFT_ARROW, HidConstants.MOD_NONE) },
+            onUp = {},
+            onTap = { onTapKey(HidConstants.KEY_LEFT_ARROW, HidConstants.MOD_NONE) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.68f),
+        ) { pressed ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Previous Slide",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+
+        // Primary oversized Next Slide actuator resting in the main thumb zone
+        TactileHoldKey(
+            contentDescriptionText = "Next slide",
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+            pressedColor = MaterialTheme.colorScheme.primary,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+            hapticsEnabled = hapticsEnabled,
+            repeatable = false,
+            onDown = { onTapKey(HidConstants.KEY_RIGHT_ARROW, HidConstants.MOD_NONE) },
+            onUp = {},
+            onTap = { onTapKey(HidConstants.KEY_RIGHT_ARROW, HidConstants.MOD_NONE) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1.32f),
+        ) { pressed ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Next Slide",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (pressed) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                    tint = if (pressed) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            }
+        }
+
+        // Laser pointer (Hold-to-Aim Air Mouse) + Left Click bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (hasGyroscope) {
+                TactileMomentaryKey(
+                    contentDescriptionText = "Hold to aim pointer with Air Mouse",
+                    shape = MaterialTheme.shapes.medium,
+                    hapticsEnabled = hapticsEnabled,
+                    highlighted = isAirMouseActive,
+                    onPressedChange = onSetAirMouseActive,
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .fillMaxHeight(),
+                ) { pressed ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ScreenRotation,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (pressed || isAirMouseActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.secondary
+                            },
+                        )
+                        Text(
+                            text = if (isAirMouseActive) "Pointer Live" else "Hold to Aim Pointer",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (pressed || isAirMouseActive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .fillMaxHeight(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ScreenRotation,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Aim Pointer (No Gyro)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            TactileMomentaryKey(
+                contentDescriptionText = "Left click",
+                shape = MaterialTheme.shapes.medium,
+                hapticsEnabled = hapticsEnabled,
+                highlighted = false,
+                onPressedChange = { pressed ->
+                    onMouseButtonChange(HidConstants.MOUSE_BUTTON_LEFT, pressed)
+                },
+                modifier = Modifier
+                    .weight(0.75f)
+                    .fillMaxHeight(),
+            ) { pressed ->
+                Text(
+                    text = "Click",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (pressed) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresenterUtilityKey(
+    label: String,
+    icon: ImageVector,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = TuTouchTokens.colors.keycapResting,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxHeight(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp),
+                tint = iconTint,
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

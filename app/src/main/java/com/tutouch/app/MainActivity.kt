@@ -193,6 +193,7 @@ private fun TuTouchAppShell(
                         onHardwareVolumeKeysChange = viewModel::setHardwareVolumeKeys,
                         onKeepScreenAwakeChange = viewModel::setKeepScreenAwake,
                         onNotificationMediaControlsChange = viewModel::setNotificationMediaControls,
+                        onShowPresenterModeChange = viewModel::setShowPresenterMode,
                         onHapticFeedbackChange = viewModel::setHapticFeedback,
                         onBack = { isSettingsOpen = false },
                     )
@@ -219,6 +220,7 @@ private fun TuTouchAppShell(
                         ControllerScreen(
                             mode = uiState.controllerMode,
                             activeProfile = uiState.activeProfile,
+                            showPresenterMode = uiState.settings.showPresenterMode,
                             touchpadSensitivity = uiState.settings.touchpadSensitivity,
                             scrollSensitivity = uiState.settings.scrollSensitivity,
                             pointerAcceleration = uiState.settings.pointerAcceleration,
@@ -234,6 +236,7 @@ private fun TuTouchAppShell(
                             onActionDown = viewModel::sendRemoteActionDown,
                             onActionUp = viewModel::sendRemoteActionUp,
                             onTapAction = viewModel::tapRemoteAction,
+                            onTapKey = viewModel::tapKeyCode,
                             onMouseMove = viewModel::sendMouseMove,
                             onMouseScroll = viewModel::sendMouseScroll,
                             onPinchZoom = viewModel::sendPinchZoom,

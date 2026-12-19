@@ -22,7 +22,8 @@ enum class ControllerMode(
     val label: String,
 ) {
     DPAD(id = "dpad", label = "D-Pad"),
-    TRACKPAD(id = "trackpad", label = "Touchpad");
+    TRACKPAD(id = "trackpad", label = "Touchpad"),
+    PRESENTER(id = "presenter", label = "Slides");
 
     companion object {
         fun fromId(id: String?): ControllerMode? = entries.firstOrNull { it.id == id }
@@ -45,6 +46,7 @@ data class UserSettings(
     val reverseScroll: Boolean = false,
     val pointerAcceleration: Boolean = true,
     val notificationMediaControls: Boolean = true,
+    val showPresenterMode: Boolean = false,
 ) {
     fun resolveProfile(host: BondedHost?): HostProfile {
         if (host == null) return defaultProfile
@@ -118,6 +120,7 @@ class SettingsRepository(
             reverseScroll = prefs[KEY_REVERSE_SCROLL] ?: false,
             pointerAcceleration = prefs[KEY_POINTER_ACCELERATION] ?: true,
             notificationMediaControls = prefs[KEY_NOTIFICATION_MEDIA_CONTROLS] ?: true,
+            showPresenterMode = prefs[KEY_SHOW_PRESENTER_MODE] ?: false,
         )
     }
 
@@ -208,6 +211,12 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setShowPresenterMode(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_SHOW_PRESENTER_MODE] = enabled
+        }
+    }
+
     companion object {
         private const val HOST_PROFILE_PREFIX = "host_profile_"
         private const val HOST_MODE_PREFIX = "host_mode_"
@@ -224,5 +233,6 @@ class SettingsRepository(
         private val KEY_REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")
         private val KEY_POINTER_ACCELERATION = booleanPreferencesKey("pointer_acceleration")
         private val KEY_NOTIFICATION_MEDIA_CONTROLS = booleanPreferencesKey("notification_media_controls")
+        private val KEY_SHOW_PRESENTER_MODE = booleanPreferencesKey("show_presenter_mode")
     }
 }

@@ -202,6 +202,11 @@ class HostProfileMapperTest {
 
         assertEquals(ControllerMode.DPAD, settings.resolvePreferredMode(desktopHost))
         assertEquals(ControllerMode.TRACKPAD, settings.resolvePreferredMode(samsungTv))
+
+        val presenterSettings = UserSettings(
+            hostModes = mapOf("AA:BB:CC:DD:EE:10" to ControllerMode.PRESENTER),
+        )
+        assertEquals(ControllerMode.PRESENTER, presenterSettings.resolvePreferredMode(desktopHost))
     }
 
     @Test

@@ -285,6 +285,12 @@ class RemoteViewModel(
         }
     }
 
+    fun setShowPresenterMode(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setShowPresenterMode(enabled)
+        }
+    }
+
     fun setHostMode(address: String, mode: ControllerMode) {
         viewModelScope.launch {
             settingsRepository.setHostMode(address, mode)

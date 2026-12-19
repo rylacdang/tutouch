@@ -67,6 +67,7 @@ fun SettingsScreen(
     onHardwareVolumeKeysChange: (Boolean) -> Unit,
     onKeepScreenAwakeChange: (Boolean) -> Unit,
     onNotificationMediaControlsChange: (Boolean) -> Unit,
+    onShowPresenterModeChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -218,6 +219,12 @@ fun SettingsScreen(
                 subtitle = "Show Play/Pause and Mute buttons on the active connection notification.",
                 checked = settings.notificationMediaControls,
                 onCheckedChange = onNotificationMediaControlsChange,
+            )
+            ToggleRow(
+                title = "Show Presenter mode on all devices",
+                subtitle = "Always show the Slides clicker tab, not just for Desktop hosts.",
+                checked = settings.showPresenterMode,
+                onCheckedChange = onShowPresenterModeChange,
             )
             ToggleRow(
                 title = "Haptic feedback",
