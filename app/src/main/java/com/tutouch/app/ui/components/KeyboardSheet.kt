@@ -7,10 +7,15 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -43,10 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -58,13 +59,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -72,6 +81,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.KeyCodeMapper
 import com.tutouch.app.hid.QuickShortcut
@@ -290,27 +300,75 @@ fun KeyboardSheet(
                 }
             }
 
-            // Full-width Live / Batch / Numpad mode selector
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth(),
+            // Sculpted recessed Live / Batch / Numpad mode switch matching v2 hardware language
+            SkeuoRecessedContainer(
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
             ) {
-                KeyboardEntryMode.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = mode == option,
-                        onClick = {
-                            triggerHaptic()
-                            mode = option
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = KeyboardEntryMode.entries.size,
-                        ),
-                    ) {
-                        Text(
-                            text = option.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val hw = TuTouchTokens.colors
+                    KeyboardEntryMode.entries.forEach { option ->
+                        val isSelected = mode == option
+                        val pillShape = RoundedCornerShape(999.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .then(
+                                    if (isSelected) {
+                                        Modifier
+                                            .shadow(
+                                                elevation = 3.dp,
+                                                shape = pillShape,
+                                                ambientColor = hw.keycapShadow,
+                                                spotColor = hw.keycapShadow,
+                                                clip = false,
+                                            )
+                                            .clip(pillShape)
+                                            .drawWithCache {
+                                                val fill = Brush.verticalGradient(
+                                                    colors = listOf(hw.vermilionTop, hw.vermilionBottom),
+                                                )
+                                                onDrawBehind { drawRect(brush = fill) }
+                                            }
+                                            .border(
+                                                BorderStroke(1.dp, hw.vermilionRim.copy(alpha = 0.7f)),
+                                                shape = pillShape,
+                                            )
+                                    } else {
+                                        Modifier.clip(pillShape)
+                                    },
+                                )
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
+                                .clickable {
+                                    triggerHaptic()
+                                    mode = option
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -485,20 +543,22 @@ fun KeyboardSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(
+                    val hw = TuTouchTokens.colors
+                    SkeuoActionButton(
+                        contentDescriptionText = "Voice dictation",
+                        shape = RoundedCornerShape(999.dp),
+                        topColor = if (hw.isLight) hw.keycapTop else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                        bottomColor = if (hw.isLight) hw.keycapBottom else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        rimColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+                        borderBottomColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                        shadowElevation = 3.dp,
                         onClick = ::startVoiceDictation,
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
-                        ),
                         modifier = Modifier
                             .weight(0.88f)
                             .height(48.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -512,27 +572,32 @@ fun KeyboardSheet(
                             Text(
                                 text = "Dictate",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = if (hw.isLight) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
 
-                    Surface(
+                    SkeuoActionButton(
+                        contentDescriptionText = "Paste phone clipboard",
+                        shape = RoundedCornerShape(999.dp),
+                        topColor = if (hw.isLight) hw.keycapTop else MaterialTheme.colorScheme.secondaryContainer,
+                        bottomColor = if (hw.isLight) hw.keycapBottom else hw.keycapBottom,
+                        rimColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
+                        borderBottomColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+                        shadowElevation = 3.dp,
                         onClick = ::pastePhoneClipboard,
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f),
-                        ),
                         modifier = Modifier
                             .weight(1.12f)
                             .height(48.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -546,7 +611,11 @@ fun KeyboardSheet(
                             Text(
                                 text = "Paste Clipboard",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = if (hw.isLight) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -749,6 +818,7 @@ private fun NumpadGrid(
                 rowDigits.forEach { digit ->
                     NumpadKey(
                         label = digit.toString(),
+                        subLabel = NUMPAD_SUBLABELS[digit],
                         onClick = { onDigitClick(digit) },
                         modifier = Modifier.weight(1f),
                     )
@@ -787,39 +857,34 @@ private fun NumpadKey(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    subLabel: String? = null,
     icon: ImageVector? = null,
     emphasized: Boolean = false,
 ) {
-    Surface(
-        onClick = onClick,
+    val hw = TuTouchTokens.colors
+    SkeuoActionButton(
+        contentDescriptionText = label,
         shape = RoundedCornerShape(14.dp),
-        color = if (emphasized) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            TuTouchTokens.colors.keycapResting
-        },
-        border = BorderStroke(
-            1.dp,
-            if (emphasized) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
-        modifier = modifier.height(58.dp),
+        topColor = if (emphasized) hw.vermilionTop else hw.keycapTop,
+        bottomColor = if (emphasized) hw.vermilionBottom else hw.keycapBottom,
+        rimColor = if (emphasized) hw.vermilionRim else hw.keycapRimLight,
+        borderBottomColor = if (emphasized) hw.vermilionBottom else MaterialTheme.colorScheme.outlineVariant,
+        shadowElevation = if (emphasized) 6.dp else 4.dp,
+        onClick = onClick,
+        modifier = modifier.height(60.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (icon != null) {
+        if (icon != null) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = label,
+                    contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = if (emphasized) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onPrimary
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
@@ -828,14 +893,20 @@ private fun NumpadKey(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
                     color = if (emphasized) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        MaterialTheme.colorScheme.onPrimary
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
                     maxLines = 1,
                 )
-            } else {
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleLarge,
@@ -843,6 +914,18 @@ private fun NumpadKey(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
+                if (!subLabel.isNullOrEmpty()) {
+                    Text(
+                        text = subLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -856,22 +939,16 @@ private fun SheetKeycap(
     icon: ImageVector? = null,
     emphasized: Boolean = false,
 ) {
-    Surface(
-        onClick = onClick,
+    val hw = TuTouchTokens.colors
+    SkeuoActionButton(
+        contentDescriptionText = label,
         shape = RoundedCornerShape(12.dp),
-        color = if (emphasized) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            TuTouchTokens.colors.keycapResting
-        },
-        border = BorderStroke(
-            1.dp,
-            if (emphasized) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
+        topColor = if (emphasized) hw.vermilionTop else hw.keycapTop,
+        bottomColor = if (emphasized) hw.vermilionBottom else hw.keycapBottom,
+        rimColor = if (emphasized) hw.vermilionRim else hw.keycapRimLight,
+        borderBottomColor = if (emphasized) hw.vermilionBottom else MaterialTheme.colorScheme.outlineVariant,
+        shadowElevation = if (emphasized) 5.dp else 3.dp,
+        onClick = onClick,
         modifier = modifier.height(48.dp),
     ) {
         Row(
@@ -882,10 +959,10 @@ private fun SheetKeycap(
             if (icon != null) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = label,
+                    contentDescription = null,
                     modifier = Modifier.size(17.dp),
                     tint = if (emphasized) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onPrimary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -895,8 +972,9 @@ private fun SheetKeycap(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
                 color = if (emphasized) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
@@ -906,6 +984,17 @@ private fun SheetKeycap(
         }
     }
 }
+
+private val NUMPAD_SUBLABELS = mapOf(
+    2 to "ABC",
+    3 to "DEF",
+    4 to "GHI",
+    5 to "JKL",
+    6 to "MNO",
+    7 to "PQRS",
+    8 to "TUV",
+    9 to "WXYZ",
+)
 
 private const val LIVE_ANCHOR = "\u200B"
 private const val MAX_CLIPBOARD_PASTE_CHARS = 500

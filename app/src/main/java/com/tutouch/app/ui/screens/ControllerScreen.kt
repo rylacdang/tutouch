@@ -52,7 +52,6 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1495,9 +1494,10 @@ private fun PresenterStage(
             if (hasGyroscope) {
                 TactileMomentaryKey(
                     contentDescriptionText = "Hold to aim pointer with Air Mouse",
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(999.dp),
                     hapticsEnabled = hapticsEnabled,
                     highlighted = isAirMouseActive,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                     onPressedChange = onSetAirMouseActive,
                     modifier = Modifier
                         .weight(1.5f)
@@ -1531,10 +1531,8 @@ private fun PresenterStage(
                     }
                 }
             } else {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                SkeuoRecessedContainer(
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
                         .weight(1.5f)
                         .fillMaxHeight(),
@@ -1548,13 +1546,13 @@ private fun PresenterStage(
                             imageVector = Icons.Rounded.ScreenRotation,
                             contentDescription = null,
                             modifier = Modifier.size(17.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Aim Pointer (No Gyro)",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1564,7 +1562,7 @@ private fun PresenterStage(
 
             TactileMomentaryKey(
                 contentDescriptionText = "Left click",
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(999.dp),
                 hapticsEnabled = hapticsEnabled,
                 highlighted = false,
                 onPressedChange = { pressed ->
