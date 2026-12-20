@@ -32,13 +32,32 @@ private val TuTouchDarkColorScheme = darkColorScheme(
     onErrorContainer = OnErrorContainerWarm,
 )
 
-private val TuTouchHardwareColors = TuTouchExtendedColors(
+private val TuTouchDarkHardwareColors = TuTouchExtendedColors(
+    isLight = false,
     statusConnected = LedConnected,
     statusConnecting = LedConnecting,
     statusDisconnected = LedDisconnected,
     keycapResting = ObsidianHigh,
     keycapPressed = ObsidianHighest,
-    keycapSpecularEdge = HairlineStrong,
+    keycapSpecularEdge = ObsidianRimLight,
+    keycapTop = ObsidianKeyTop,
+    keycapBottom = ObsidianKeyBottom,
+    keycapPressedTop = ObsidianKeyPressedTop,
+    keycapPressedBottom = ObsidianKeyPressedBottom,
+    keycapRimLight = ObsidianRimLight,
+    keycapShadow = ObsidianShadow,
+    recessedWellTop = ObsidianWellTop,
+    recessedWellBottom = ObsidianWellBottom,
+    vermilionTop = SignalVermilionTop,
+    vermilionBottom = SignalVermilionBottom,
+    vermilionPressedTop = SignalVermilionPressedTop,
+    vermilionPressedBottom = SignalVermilionPressedBottom,
+    vermilionRim = SignalVermilionRim,
+    sandTop = BurnishedSandTop,
+    sandBottom = BurnishedSandBottom,
+    sandPressedTop = BurnishedSandPressedTop,
+    sandPressedBottom = BurnishedSandPressedBottom,
+    sandRim = BurnishedSandRim,
     trackpadWell = ObsidianLowest,
     trackpadDot = HairlineSubtle,
 )
@@ -53,7 +72,7 @@ object TuTouchTokens {
 fun TuTouchTheme(
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalTuTouchColors provides TuTouchHardwareColors) {
+    CompositionLocalProvider(LocalTuTouchColors provides TuTouchDarkHardwareColors) {
         MaterialTheme(
             colorScheme = TuTouchDarkColorScheme,
             typography = TuTouchTypography,

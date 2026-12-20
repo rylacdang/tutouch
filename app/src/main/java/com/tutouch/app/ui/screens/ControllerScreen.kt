@@ -3,6 +3,7 @@ package com.tutouch.app.ui.screens
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -27,12 +28,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Input
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -41,24 +40,32 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -69,6 +76,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -77,27 +85,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tutouch.app.R
 import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.hid.TrackpadMotionMath
 import com.tutouch.app.hid.TwoFingerGesture
+import com.tutouch.app.ui.components.SkeuoActionButton
+import com.tutouch.app.ui.components.SkeuoRecessedContainer
 import com.tutouch.app.ui.components.TactileHoldKey
 import com.tutouch.app.ui.components.TactileMomentaryKey
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlin.math.abs
 
 /**
- * Single unified remote surface designed for effortless one-handed & elder-friendly control:
- * - Full-width D-Pad / Touchpad mode switch at the top (never shifts position)
- * - Prominent labeled Keyboard button right in the main thumb zone in both modes
- * - High-contrast Back, Home, Source, Mute, labeled Vol − / Vol +, and Media always reachable
+ * TuTouch v2.0 adaptive controller surface (zero bottom navigation bar):
+ * - Top recessed hardware switch flips cleanly between Remote, Touchpad, and Slides
+ * - Each mode owns its full vertical screen budget without a permanent 3-row bottom deck
+ * - Keyboard & Numpad opens as a slide-up sheet from one clear Burnished Sand trigger pill
  */
 @Composable
 fun ControllerScreen(
     mode: ControllerMode,
     activeProfile: HostProfile,
+    isConnected: Boolean,
+    connectedHostName: String?,
     showPresenterMode: Boolean,
     touchpadSensitivity: Float,
     scrollSensitivity: Float,
@@ -109,6 +123,7 @@ fun ControllerScreen(
     hapticsEnabled: Boolean,
     onModeChange: (ControllerMode) -> Unit,
     onOpenKeyboard: () -> Unit,
+    onTriggerHostPower: () -> Unit,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
     onTapAction: (RemoteAction) -> Unit,
@@ -130,13 +145,15 @@ fun ControllerScreen(
         activeProfile == HostProfile.DESKTOP ||
         mode == ControllerMode.PRESENTER
 
+    var showPowerConfirmDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Stable full-width mode switcher (shows Slides tab for Desktop hosts or when enabled)
+        // Stable top recessed mode switch (no bottom navbar)
         StageModeSwitch(
             mode = mode,
             showPresenter = presenterVisible,
@@ -148,17 +165,29 @@ fun ControllerScreen(
             },
         )
 
-        // Primary interactive stage (fills remaining center area)
+        // Purpose-built adaptive stage filling the entire remaining screen height
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentAlignment = Alignment.Center,
         ) {
             when (mode) {
                 ControllerMode.DPAD -> {
-                    DPadStage(
+                    RemoteStage(
+                        activeProfile = activeProfile,
                         hapticsEnabled = hapticsEnabled,
+                        onRequestPower = {
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            showPowerConfirmDialog = true
+                        },
+                        onOpenKeyboard = {
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpenKeyboard()
+                        },
                         onActionDown = onActionDown,
                         onActionUp = onActionUp,
                         onTapAction = onTapAction,
@@ -167,6 +196,7 @@ fun ControllerScreen(
 
                 ControllerMode.TRACKPAD -> {
                     TrackpadStage(
+                        activeProfile = activeProfile,
                         touchpadSensitivity = touchpadSensitivity,
                         scrollSensitivity = scrollSensitivity,
                         horizontalScrollEnabled = horizontalScrollEnabled,
@@ -175,6 +205,15 @@ fun ControllerScreen(
                         hasGyroscope = hasGyroscope,
                         isAirMouseActive = isAirMouseActive,
                         hapticsEnabled = hapticsEnabled,
+                        onOpenKeyboard = {
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpenKeyboard()
+                        },
+                        onActionDown = onActionDown,
+                        onActionUp = onActionUp,
+                        onTapAction = onTapAction,
                         onMouseMove = onMouseMove,
                         onMouseScroll = onMouseScroll,
                         onMouseHorizontalScroll = onMouseHorizontalScroll,
@@ -200,9 +239,19 @@ fun ControllerScreen(
 
                 ControllerMode.PRESENTER -> {
                     PresenterStage(
+                        activeProfile = activeProfile,
                         hasGyroscope = hasGyroscope,
                         isAirMouseActive = isAirMouseActive,
                         hapticsEnabled = hapticsEnabled,
+                        onOpenKeyboard = {
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpenKeyboard()
+                        },
+                        onActionDown = onActionDown,
+                        onActionUp = onActionUp,
+                        onTapAction = onTapAction,
                         onTapKey = onTapKey,
                         onMouseButtonChange = onMouseButtonChange,
                         onSetAirMouseActive = onSetAirMouseActive,
@@ -210,20 +259,54 @@ fun ControllerScreen(
                 }
             }
         }
+    }
 
-        // Permanent lower thumb deck with prominent Keyboard button (always visible)
-        PermanentThumbDeck(
-            activeProfile = activeProfile,
-            hapticsEnabled = hapticsEnabled,
-            onOpenKeyboard = {
-                if (hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                onOpenKeyboard()
+    if (showPowerConfirmDialog) {
+        val targetName = connectedHostName ?: "connected device"
+        AlertDialog(
+            onDismissRequest = { showPowerConfirmDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            title = {
+                Text(
+                    text = if (isConnected) "Send Power / Sleep?" else "No device connected",
+                    style = MaterialTheme.typography.titleMedium,
+                )
             },
-            onActionDown = onActionDown,
-            onActionUp = onActionUp,
-            onTapAction = onTapAction,
+            text = {
+                Text(
+                    text = if (isConnected) {
+                        "This sends a Bluetooth HID Power / Sleep command to $targetName. Support depends on your TV or computer."
+                    } else {
+                        "Connect to a paired TV or computer from the top device bar before sending a Power command."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPowerConfirmDialog = false
+                        if (isConnected) {
+                            onTriggerHostPower()
+                        }
+                    },
+                ) {
+                    Text(
+                        text = if (isConnected) "Send Power" else "OK",
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+            dismissButton = if (isConnected) {
+                {
+                    TextButton(onClick = { showPowerConfirmDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            } else {
+                null
+            },
         )
     }
 }
@@ -234,13 +317,11 @@ private fun StageModeSwitch(
     showPresenter: Boolean,
     onModeChange: (ControllerMode) -> Unit,
 ) {
-    Surface(
+    SkeuoRecessedContainer(
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .height(46.dp),
     ) {
         Row(
             modifier = Modifier
@@ -250,8 +331,8 @@ private fun StageModeSwitch(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             ModeSegmentButton(
-                label = "D-Pad",
-                icon = Icons.Rounded.Gamepad,
+                label = "Remote",
+                icon = Icons.Rounded.SettingsRemote,
                 selected = mode == ControllerMode.DPAD,
                 compact = showPresenter,
                 onClick = { onModeChange(ControllerMode.DPAD) },
@@ -288,22 +369,44 @@ private fun ModeSegmentButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = if (selected) {
-        TuTouchTokens.colors.keycapPressed
-    } else {
-        Color.Transparent
-    }
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
     val contentColor = if (selected) {
         MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val pillShape = RoundedCornerShape(999.dp)
+    val selectedModifiers = if (selected) {
+        Modifier
+            .shadow(
+                elevation = 3.dp,
+                shape = pillShape,
+                ambientColor = hw.keycapShadow,
+                spotColor = hw.keycapShadow,
+                clip = false,
+            )
+            .clip(pillShape)
+            .drawWithCache {
+                val fill = Brush.verticalGradient(colors = listOf(hw.keycapTop, hw.keycapBottom))
+                onDrawBehind { drawRect(brush = fill) }
+            }
+            .border(
+                BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(colors = listOf(hw.keycapRimLight, outlineVariant)),
+                ),
+                shape = pillShape,
+            )
+    } else {
+        Modifier.clip(pillShape)
+    }
+
     Row(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(999.dp))
-            .background(bgColor)
+            .then(selectedModifiers)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
@@ -331,11 +434,927 @@ private fun ModeSegmentButton(
     }
 }
 
+/**
+ * Physical living-room TV remote layout with skeuomorphic bevels, specular rims,
+ * recessed circular D-Pad dish, vertical VOL / MEDIA rockers, and a bottom Keyboard pill.
+ */
+@Composable
+private fun RemoteStage(
+    activeProfile: HostProfile,
+    hapticsEnabled: Boolean,
+    onRequestPower: () -> Unit,
+    onOpenKeyboard: () -> Unit,
+    onActionDown: (RemoteAction) -> Unit,
+    onActionUp: (RemoteAction) -> Unit,
+    onTapAction: (RemoteAction) -> Unit,
+) {
+    val hw = TuTouchTokens.colors
+    val homeLabel = if (activeProfile == HostProfile.DESKTOP) "Super" else "Home"
+    val sourceLabel = if (activeProfile == HostProfile.DESKTOP) "Switch" else "Source"
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // 1. Top circular utility deck: Power · Source · Home · Menu
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            RemoteLabeledCircleClickKey(
+                label = "Power",
+                icon = Icons.Rounded.PowerSettingsNew,
+                topColor = hw.vermilionTop,
+                bottomColor = hw.vermilionBottom,
+                rimColor = hw.vermilionRim,
+                borderBottomColor = hw.vermilionBottom,
+                iconTint = MaterialTheme.colorScheme.onPrimary,
+                onClick = onRequestPower,
+            )
+
+            RemoteLabeledCircleHoldKey(
+                label = sourceLabel,
+                icon = Icons.AutoMirrored.Rounded.Input,
+                hapticsEnabled = hapticsEnabled,
+                onDown = { onActionDown(RemoteAction.SOURCE) },
+                onUp = { onActionUp(RemoteAction.SOURCE) },
+                onTap = { onTapAction(RemoteAction.SOURCE) },
+            )
+
+            RemoteLabeledCircleHoldKey(
+                label = homeLabel,
+                icon = Icons.Rounded.Home,
+                hapticsEnabled = hapticsEnabled,
+                bevelTopColor = hw.sandTop,
+                bevelBottomColor = hw.sandBottom,
+                pressedTopColor = hw.sandPressedTop,
+                pressedBottomColor = hw.sandPressedBottom,
+                rimHighlightColor = hw.sandRim,
+                iconTint = MaterialTheme.colorScheme.onSecondary,
+                pressedIconTint = MaterialTheme.colorScheme.onSecondary,
+                onDown = { onActionDown(RemoteAction.HOME) },
+                onUp = { onActionUp(RemoteAction.HOME) },
+                onTap = { onTapAction(RemoteAction.HOME) },
+            )
+
+            RemoteLabeledCircleHoldKey(
+                label = "Menu",
+                icon = Icons.Rounded.Menu,
+                hapticsEnabled = hapticsEnabled,
+                onDown = { onActionDown(RemoteAction.MENU) },
+                onUp = { onActionUp(RemoteAction.MENU) },
+                onTap = { onTapAction(RemoteAction.MENU) },
+            )
+        }
+
+        // 2. Sculpted Circular D-Pad Dish (scales smoothly between compact & tall screens)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1.06f)
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            SculptedDPadWheel(
+                hapticsEnabled = hapticsEnabled,
+                onActionDown = onActionDown,
+                onActionUp = onActionUp,
+                onTapAction = onTapAction,
+            )
+        }
+
+        // 3. Lower Classic Remote Deck: Vertical VOL Rocker | Mute · Back · Search | Vertical MEDIA Rocker
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.96f)
+                .sizeIn(minHeight = 168.dp, maxHeight = 212.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Left: Tall vertical VOL + / - pill rocker
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center,
+            ) {
+                VerticalVolumeRocker(
+                    hapticsEnabled = hapticsEnabled,
+                    onActionDown = onActionDown,
+                    onActionUp = onActionUp,
+                    onTapAction = onTapAction,
+                )
+            }
+
+            // Center: 3 stacked circular keys (Mute, Back, Search)
+            Column(
+                modifier = Modifier
+                    .weight(1.06f)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                RemoteCenterCompactCircleKey(
+                    label = "Mute",
+                    icon = Icons.AutoMirrored.Rounded.VolumeOff,
+                    hapticsEnabled = hapticsEnabled,
+                    onDown = { onActionDown(RemoteAction.MUTE) },
+                    onUp = { onActionUp(RemoteAction.MUTE) },
+                    onTap = { onTapAction(RemoteAction.MUTE) },
+                )
+                RemoteCenterCompactCircleKey(
+                    label = "Back",
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    hapticsEnabled = hapticsEnabled,
+                    onDown = { onActionDown(RemoteAction.BACK) },
+                    onUp = { onActionUp(RemoteAction.BACK) },
+                    onTap = { onTapAction(RemoteAction.BACK) },
+                )
+                RemoteCenterCompactCircleKey(
+                    label = "Search",
+                    icon = Icons.Rounded.Search,
+                    hapticsEnabled = hapticsEnabled,
+                    onDown = { onActionDown(RemoteAction.SEARCH) },
+                    onUp = { onActionUp(RemoteAction.SEARCH) },
+                    onTap = { onTapAction(RemoteAction.SEARCH) },
+                )
+            }
+
+            // Right: Tall vertical MEDIA pill rocker (Next / Vermilion Play-Pause / Prev)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center,
+            ) {
+                VerticalMediaRocker(
+                    hapticsEnabled = hapticsEnabled,
+                    onActionDown = onActionDown,
+                    onActionUp = onActionUp,
+                    onTapAction = onTapAction,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 4. Prominent bottom Keyboard & Numpad pill (slide-up sheet trigger — NOT a bottom navbar)
+        SkeuoActionButton(
+            contentDescriptionText = "Open Keyboard and Numpad",
+            shape = RoundedCornerShape(999.dp),
+            topColor = MaterialTheme.colorScheme.secondaryContainer,
+            bottomColor = if (hw.isLight) {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                hw.keycapBottom
+            },
+            rimColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f),
+            borderBottomColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+            shadowElevation = 4.dp,
+            onClick = onOpenKeyboard,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Keyboard,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Keyboard & Numpad",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoteLabeledCircleClickKey(
+    label: String,
+    icon: ImageVector,
+    topColor: Color,
+    bottomColor: Color,
+    rimColor: Color,
+    borderBottomColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        SkeuoActionButton(
+            contentDescriptionText = label,
+            shape = CircleShape,
+            topColor = topColor,
+            bottomColor = bottomColor,
+            rimColor = rimColor,
+            borderBottomColor = borderBottomColor,
+            shadowElevation = 6.dp,
+            onClick = onClick,
+            modifier = Modifier.size(52.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = iconTint,
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun RemoteLabeledCircleHoldKey(
+    label: String,
+    icon: ImageVector,
+    hapticsEnabled: Boolean,
+    onDown: () -> Unit,
+    onUp: () -> Unit,
+    onTap: () -> Unit,
+    bevelTopColor: Color = TuTouchTokens.colors.keycapTop,
+    bevelBottomColor: Color = TuTouchTokens.colors.keycapBottom,
+    pressedTopColor: Color = TuTouchTokens.colors.keycapPressedTop,
+    pressedBottomColor: Color = TuTouchTokens.colors.keycapPressedBottom,
+    rimHighlightColor: Color = TuTouchTokens.colors.keycapRimLight,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
+    pressedIconTint: Color = MaterialTheme.colorScheme.primary,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        TactileHoldKey(
+            contentDescriptionText = label,
+            shape = CircleShape,
+            hapticsEnabled = hapticsEnabled,
+            repeatable = false,
+            useBevel = true,
+            bevelTopColor = bevelTopColor,
+            bevelBottomColor = bevelBottomColor,
+            pressedTopColor = pressedTopColor,
+            pressedBottomColor = pressedBottomColor,
+            rimHighlightColor = rimHighlightColor,
+            shadowElevation = 6.dp,
+            onDown = onDown,
+            onUp = onUp,
+            onTap = onTap,
+            modifier = Modifier.size(52.dp),
+        ) { pressed ->
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(23.dp),
+                tint = if (pressed) pressedIconTint else iconTint,
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun RemoteCenterCompactCircleKey(
+    label: String,
+    icon: ImageVector,
+    hapticsEnabled: Boolean,
+    onDown: () -> Unit,
+    onUp: () -> Unit,
+    onTap: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        TactileHoldKey(
+            contentDescriptionText = label,
+            shape = CircleShape,
+            hapticsEnabled = hapticsEnabled,
+            repeatable = false,
+            useBevel = true,
+            shadowElevation = 4.dp,
+            minTouchSize = 46.dp,
+            onDown = onDown,
+            onUp = onUp,
+            onTap = onTap,
+            modifier = Modifier.size(46.dp),
+        ) { pressed ->
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SculptedDPadWheel(
+    hapticsEnabled: Boolean,
+    onActionDown: (RemoteAction) -> Unit,
+    onActionUp: (RemoteAction) -> Unit,
+    onTapAction: (RemoteAction) -> Unit,
+) {
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+
+    // Outer recessed circular dish housing the raised sculpted wheel
+    SkeuoRecessedContainer(
+        shape = CircleShape,
+        modifier = Modifier
+            .sizeIn(minWidth = 176.dp, minHeight = 176.dp, maxWidth = 232.dp, maxHeight = 232.dp)
+            .aspectRatio(1f),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(7.dp)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = CircleShape,
+                    ambientColor = hw.keycapShadow,
+                    spotColor = hw.keycapShadow,
+                    clip = false,
+                )
+                .clip(CircleShape)
+                .drawWithCache {
+                    val wheelBrush = Brush.verticalGradient(
+                        colors = listOf(hw.keycapTop, hw.keycapBottom),
+                    )
+                    val grooveColor = outlineVariant.copy(alpha = if (hw.isLight) 0.85f else 0.75f)
+                    val strokePx = 1.2.dp.toPx()
+
+                    onDrawBehind {
+                        drawCircle(brush = wheelBrush)
+                        // Subtle 45-degree molded radial seams framing the four directional pads
+                        val diagInset = size.minDimension * 0.15f
+                        drawLine(
+                            color = grooveColor,
+                            start = Offset(diagInset, diagInset),
+                            end = Offset(size.width - diagInset, size.height - diagInset),
+                            strokeWidth = strokePx,
+                        )
+                        drawLine(
+                            color = grooveColor,
+                            start = Offset(size.width - diagInset, diagInset),
+                            end = Offset(diagInset, size.height - diagInset),
+                            strokeWidth = strokePx,
+                        )
+                    }
+                }
+                .border(
+                    BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(hw.keycapRimLight, outlineVariant),
+                        ),
+                    ),
+                    shape = CircleShape,
+                ),
+        ) {
+            // Up
+            TactileHoldKey(
+                contentDescriptionText = "Navigate up",
+                shape = RoundedCornerShape(26.dp),
+                containerColor = Color.Transparent,
+                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
+                border = null,
+                hapticsEnabled = hapticsEnabled,
+                repeatable = true,
+                onDown = { onActionDown(RemoteAction.DPAD_UP) },
+                onUp = { onActionUp(RemoteAction.DPAD_UP) },
+                onTap = { onTapAction(RemoteAction.DPAD_UP) },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp)
+                    .size(width = 96.dp, height = 58.dp),
+            ) { pressed ->
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            // Down
+            TactileHoldKey(
+                contentDescriptionText = "Navigate down",
+                shape = RoundedCornerShape(26.dp),
+                containerColor = Color.Transparent,
+                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
+                border = null,
+                hapticsEnabled = hapticsEnabled,
+                repeatable = true,
+                onDown = { onActionDown(RemoteAction.DPAD_DOWN) },
+                onUp = { onActionUp(RemoteAction.DPAD_DOWN) },
+                onTap = { onTapAction(RemoteAction.DPAD_DOWN) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 6.dp)
+                    .size(width = 96.dp, height = 58.dp),
+            ) { pressed ->
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            // Left
+            TactileHoldKey(
+                contentDescriptionText = "Navigate left",
+                shape = RoundedCornerShape(26.dp),
+                containerColor = Color.Transparent,
+                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
+                border = null,
+                hapticsEnabled = hapticsEnabled,
+                repeatable = true,
+                onDown = { onActionDown(RemoteAction.DPAD_LEFT) },
+                onUp = { onActionUp(RemoteAction.DPAD_LEFT) },
+                onTap = { onTapAction(RemoteAction.DPAD_LEFT) },
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 6.dp)
+                    .size(width = 58.dp, height = 96.dp),
+            ) { pressed ->
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            // Right
+            TactileHoldKey(
+                contentDescriptionText = "Navigate right",
+                shape = RoundedCornerShape(26.dp),
+                containerColor = Color.Transparent,
+                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
+                border = null,
+                hapticsEnabled = hapticsEnabled,
+                repeatable = true,
+                onDown = { onActionDown(RemoteAction.DPAD_RIGHT) },
+                onUp = { onActionUp(RemoteAction.DPAD_RIGHT) },
+                onTap = { onTapAction(RemoteAction.DPAD_RIGHT) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp)
+                    .size(width = 58.dp, height = 96.dp),
+            ) { pressed ->
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            // Sculpted Signal Vermilion center OK dome sitting inside a subtle dark collar
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(86.dp)
+                    .clip(CircleShape)
+                    .background(hw.recessedWellTop),
+                contentAlignment = Alignment.Center,
+            ) {
+                TactileHoldKey(
+                    contentDescriptionText = "Confirm OK",
+                    shape = CircleShape,
+                    hapticsEnabled = hapticsEnabled,
+                    repeatable = false,
+                    useBevel = true,
+                    bevelTopColor = hw.vermilionTop,
+                    bevelBottomColor = hw.vermilionBottom,
+                    pressedTopColor = hw.vermilionPressedTop,
+                    pressedBottomColor = hw.vermilionPressedBottom,
+                    rimHighlightColor = hw.vermilionRim,
+                    shadowElevation = 7.dp,
+                    onDown = { onActionDown(RemoteAction.OK) },
+                    onUp = { onActionUp(RemoteAction.OK) },
+                    onTap = { onTapAction(RemoteAction.OK) },
+                    modifier = Modifier.size(78.dp),
+                ) {
+                    Text(
+                        text = "OK",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerticalVolumeRocker(
+    hapticsEnabled: Boolean,
+    onActionDown: (RemoteAction) -> Unit,
+    onActionUp: (RemoteAction) -> Unit,
+    onTapAction: (RemoteAction) -> Unit,
+) {
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val pillShape = RoundedCornerShape(999.dp)
+
+    Box(
+        modifier = Modifier
+            .width(74.dp)
+            .fillMaxHeight()
+            .padding(vertical = 4.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = pillShape,
+                ambientColor = hw.keycapShadow,
+                spotColor = hw.keycapShadow,
+                clip = false,
+            )
+            .clip(pillShape)
+            .drawWithCache {
+                val fill = Brush.verticalGradient(colors = listOf(hw.keycapTop, hw.keycapBottom))
+                onDrawBehind { drawRect(brush = fill) }
+            }
+            .border(
+                BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(colors = listOf(hw.keycapRimLight, outlineVariant)),
+                ),
+                shape = pillShape,
+            ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TactileHoldKey(
+                contentDescriptionText = "Volume up",
+                shape = RoundedCornerShape(topStart = 999.dp, topEnd = 999.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
+                containerColor = Color.Transparent,
+                pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
+                border = null,
+                hapticsEnabled = hapticsEnabled,
+                repeatable = true,
+                onDown = { onActionDown(RemoteAction.VOLUME_UP) },
+                onUp = { onActionUp(RemoteAction.VOLUME_UP) },
+                onTap = { onTapAction(RemoteAction.VOLUME_UP) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { pressed ->
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Text(
+                text = "VOL",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.2.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+
+            TactileHoldKey(
+                contentDescriptionText = "Volume down",
+                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 999.dp, bottomEnd = 999.dp),
+                containerColor = Color.Transparent,
+                pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
+                border = null,
+                hapticsEnabled = hapticsEnabled,
+                repeatable = true,
+                onDown = { onActionDown(RemoteAction.VOLUME_DOWN) },
+                onUp = { onActionUp(RemoteAction.VOLUME_DOWN) },
+                onTap = { onTapAction(RemoteAction.VOLUME_DOWN) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { pressed ->
+                Icon(
+                    imageVector = Icons.Rounded.Remove,
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerticalMediaRocker(
+    hapticsEnabled: Boolean,
+    onActionDown: (RemoteAction) -> Unit,
+    onActionUp: (RemoteAction) -> Unit,
+    onTapAction: (RemoteAction) -> Unit,
+) {
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val pillShape = RoundedCornerShape(999.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(74.dp)
+                .weight(1f)
+                .shadow(
+                    elevation = 6.dp,
+                    shape = pillShape,
+                    ambientColor = hw.keycapShadow,
+                    spotColor = hw.keycapShadow,
+                    clip = false,
+                )
+                .clip(pillShape)
+                .drawWithCache {
+                    val fill = Brush.verticalGradient(colors = listOf(hw.keycapTop, hw.keycapBottom))
+                    onDrawBehind { drawRect(brush = fill) }
+                }
+                .border(
+                    BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(colors = listOf(hw.keycapRimLight, outlineVariant)),
+                    ),
+                    shape = pillShape,
+                ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                TactileHoldKey(
+                    contentDescriptionText = "Next track",
+                    shape = RoundedCornerShape(topStart = 999.dp, topEnd = 999.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
+                    containerColor = Color.Transparent,
+                    pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
+                    border = null,
+                    hapticsEnabled = hapticsEnabled,
+                    repeatable = false,
+                    minTouchSize = 44.dp,
+                    onDown = { onActionDown(RemoteAction.MEDIA_NEXT) },
+                    onUp = { onActionUp(RemoteAction.MEDIA_NEXT) },
+                    onTap = { onTapAction(RemoteAction.MEDIA_NEXT) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) { pressed ->
+                    Icon(
+                        imageVector = Icons.Rounded.SkipNext,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                // Raised Signal Vermilion circular Play / Pause button in the center of the rocker
+                TactileHoldKey(
+                    contentDescriptionText = "Play or pause",
+                    shape = CircleShape,
+                    hapticsEnabled = hapticsEnabled,
+                    repeatable = false,
+                    useBevel = true,
+                    bevelTopColor = hw.vermilionTop,
+                    bevelBottomColor = hw.vermilionBottom,
+                    pressedTopColor = hw.vermilionPressedTop,
+                    pressedBottomColor = hw.vermilionPressedBottom,
+                    rimHighlightColor = hw.vermilionRim,
+                    shadowElevation = 5.dp,
+                    onDown = { onActionDown(RemoteAction.PLAY_PAUSE) },
+                    onUp = { onActionUp(RemoteAction.PLAY_PAUSE) },
+                    onTap = { onTapAction(RemoteAction.PLAY_PAUSE) },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_widget_play_pause),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+
+                TactileHoldKey(
+                    contentDescriptionText = "Previous track",
+                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 999.dp, bottomEnd = 999.dp),
+                    containerColor = Color.Transparent,
+                    pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
+                    border = null,
+                    hapticsEnabled = hapticsEnabled,
+                    repeatable = false,
+                    minTouchSize = 44.dp,
+                    onDown = { onActionDown(RemoteAction.MEDIA_PREV) },
+                    onUp = { onActionUp(RemoteAction.MEDIA_PREV) },
+                    onTap = { onTapAction(RemoteAction.MEDIA_PREV) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) { pressed ->
+                    Icon(
+                        imageVector = Icons.Rounded.SkipPrevious,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "MEDIA",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                letterSpacing = 1.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SlimNavigationFooter(
+    activeProfile: HostProfile,
+    hapticsEnabled: Boolean,
+    onOpenKeyboard: () -> Unit,
+    onActionDown: (RemoteAction) -> Unit,
+    onActionUp: (RemoteAction) -> Unit,
+    onTapAction: (RemoteAction) -> Unit,
+) {
+    val hw = TuTouchTokens.colors
+    val homeLabel = if (activeProfile == HostProfile.DESKTOP) "Super" else "Home"
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TactileHoldKey(
+            contentDescriptionText = "Back",
+            shape = RoundedCornerShape(999.dp),
+            hapticsEnabled = hapticsEnabled,
+            repeatable = false,
+            useBevel = true,
+            shadowElevation = 4.dp,
+            onDown = { onActionDown(RemoteAction.BACK) },
+            onUp = { onActionUp(RemoteAction.BACK) },
+            onTap = { onTapAction(RemoteAction.BACK) },
+            modifier = Modifier
+                .weight(0.9f)
+                .fillMaxHeight(),
+        ) { pressed ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Back",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        SkeuoActionButton(
+            contentDescriptionText = "Open Keyboard",
+            shape = RoundedCornerShape(999.dp),
+            topColor = MaterialTheme.colorScheme.secondaryContainer,
+            bottomColor = if (hw.isLight) {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                hw.keycapBottom
+            },
+            rimColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f),
+            borderBottomColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+            shadowElevation = 4.dp,
+            onClick = onOpenKeyboard,
+            modifier = Modifier
+                .weight(1.25f)
+                .fillMaxHeight(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Keyboard,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = "Keyboard",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        TactileHoldKey(
+            contentDescriptionText = homeLabel,
+            shape = RoundedCornerShape(999.dp),
+            hapticsEnabled = hapticsEnabled,
+            repeatable = false,
+            useBevel = true,
+            shadowElevation = 4.dp,
+            onDown = { onActionDown(RemoteAction.HOME) },
+            onUp = { onActionUp(RemoteAction.HOME) },
+            onTap = { onTapAction(RemoteAction.HOME) },
+            modifier = Modifier
+                .weight(0.9f)
+                .fillMaxHeight(),
+        ) { pressed ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Home,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = homeLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun PresenterStage(
+    activeProfile: HostProfile,
     hasGyroscope: Boolean,
     isAirMouseActive: Boolean,
     hapticsEnabled: Boolean,
+    onOpenKeyboard: () -> Unit,
+    onActionDown: (RemoteAction) -> Unit,
+    onActionUp: (RemoteAction) -> Unit,
+    onTapAction: (RemoteAction) -> Unit,
     onTapKey: (keyCode: Int, modifiers: Int) -> Unit,
     onMouseButtonChange: (buttonMask: Int, pressed: Boolean) -> Unit,
     onSetAirMouseActive: (Boolean) -> Unit,
@@ -395,11 +1414,10 @@ private fun PresenterStage(
         TactileHoldKey(
             contentDescriptionText = "Previous slide",
             shape = MaterialTheme.shapes.large,
-            containerColor = TuTouchTokens.colors.keycapResting,
-            pressedColor = TuTouchTokens.colors.keycapPressed,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             hapticsEnabled = hapticsEnabled,
             repeatable = false,
+            useBevel = true,
+            shadowElevation = 5.dp,
             onDown = { onTapKey(HidConstants.KEY_LEFT_ARROW, HidConstants.MOD_NONE) },
             onUp = {},
             onTap = { onTapKey(HidConstants.KEY_LEFT_ARROW, HidConstants.MOD_NONE) },
@@ -426,21 +1444,26 @@ private fun PresenterStage(
         }
 
         // Primary oversized Next Slide actuator resting in the main thumb zone
+        val hw = TuTouchTokens.colors
         TactileHoldKey(
             contentDescriptionText = "Next slide",
             shape = MaterialTheme.shapes.large,
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
-            pressedColor = MaterialTheme.colorScheme.primary,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
             hapticsEnabled = hapticsEnabled,
             repeatable = false,
+            useBevel = true,
+            bevelTopColor = hw.vermilionTop,
+            bevelBottomColor = hw.vermilionBottom,
+            pressedTopColor = hw.vermilionPressedTop,
+            pressedBottomColor = hw.vermilionPressedBottom,
+            rimHighlightColor = hw.vermilionRim,
+            shadowElevation = 7.dp,
             onDown = { onTapKey(HidConstants.KEY_RIGHT_ARROW, HidConstants.MOD_NONE) },
             onUp = {},
             onTap = { onTapKey(HidConstants.KEY_RIGHT_ARROW, HidConstants.MOD_NONE) },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1.32f),
-        ) { pressed ->
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -449,21 +1472,13 @@ private fun PresenterStage(
                     text = "Next Slide",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (pressed) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    },
+                    color = MaterialTheme.colorScheme.onPrimary,
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     modifier = Modifier.size(36.dp),
-                    tint = if (pressed) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
+                    tint = MaterialTheme.colorScheme.onPrimary,
                 )
             }
         }
@@ -569,6 +1584,15 @@ private fun PresenterStage(
                 )
             }
         }
+
+        SlimNavigationFooter(
+            activeProfile = activeProfile,
+            hapticsEnabled = hapticsEnabled,
+            onOpenKeyboard = onOpenKeyboard,
+            onActionDown = onActionDown,
+            onActionUp = onActionUp,
+            onTapAction = onTapAction,
+        )
     }
 }
 
@@ -580,11 +1604,10 @@ private fun PresenterUtilityKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
+    SkeuoActionButton(
+        contentDescriptionText = label,
         shape = MaterialTheme.shapes.medium,
-        color = TuTouchTokens.colors.keycapResting,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        onClick = onClick,
         modifier = modifier.fillMaxHeight(),
     ) {
         Row(
@@ -613,162 +1636,8 @@ private fun PresenterUtilityKey(
 }
 
 @Composable
-private fun DPadStage(
-    hapticsEnabled: Boolean,
-    onActionDown: (RemoteAction) -> Unit,
-    onActionUp: (RemoteAction) -> Unit,
-    onTapAction: (RemoteAction) -> Unit,
-) {
-    // Sculpted circular directional actuator centered with generous breathing room
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier = Modifier
-                .sizeIn(maxWidth = 256.dp, maxHeight = 256.dp)
-                .aspectRatio(1f),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // Up
-                TactileHoldKey(
-                    contentDescriptionText = "Navigate up",
-                    shape = RoundedCornerShape(28.dp),
-                    containerColor = Color.Transparent,
-                    pressedColor = TuTouchTokens.colors.keycapPressed,
-                    border = null,
-                    hapticsEnabled = hapticsEnabled,
-                    repeatable = true,
-                    onDown = { onActionDown(RemoteAction.DPAD_UP) },
-                    onUp = { onActionUp(RemoteAction.DPAD_UP) },
-                    onTap = { onTapAction(RemoteAction.DPAD_UP) },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 10.dp)
-                        .size(width = 100.dp, height = 66.dp),
-                ) { pressed ->
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = null,
-                        modifier = Modifier.size(38.dp),
-                        tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                // Down
-                TactileHoldKey(
-                    contentDescriptionText = "Navigate down",
-                    shape = RoundedCornerShape(28.dp),
-                    containerColor = Color.Transparent,
-                    pressedColor = TuTouchTokens.colors.keycapPressed,
-                    border = null,
-                    hapticsEnabled = hapticsEnabled,
-                    repeatable = true,
-                    onDown = { onActionDown(RemoteAction.DPAD_DOWN) },
-                    onUp = { onActionUp(RemoteAction.DPAD_DOWN) },
-                    onTap = { onTapAction(RemoteAction.DPAD_DOWN) },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 10.dp)
-                        .size(width = 100.dp, height = 66.dp),
-                ) { pressed ->
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(38.dp),
-                        tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                // Left
-                TactileHoldKey(
-                    contentDescriptionText = "Navigate left",
-                    shape = RoundedCornerShape(28.dp),
-                    containerColor = Color.Transparent,
-                    pressedColor = TuTouchTokens.colors.keycapPressed,
-                    border = null,
-                    hapticsEnabled = hapticsEnabled,
-                    repeatable = true,
-                    onDown = { onActionDown(RemoteAction.DPAD_LEFT) },
-                    onUp = { onActionUp(RemoteAction.DPAD_LEFT) },
-                    onTap = { onTapAction(RemoteAction.DPAD_LEFT) },
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 10.dp)
-                        .size(width = 66.dp, height = 100.dp),
-                ) { pressed ->
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                        contentDescription = null,
-                        modifier = Modifier.size(38.dp),
-                        tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                // Right
-                TactileHoldKey(
-                    contentDescriptionText = "Navigate right",
-                    shape = RoundedCornerShape(28.dp),
-                    containerColor = Color.Transparent,
-                    pressedColor = TuTouchTokens.colors.keycapPressed,
-                    border = null,
-                    hapticsEnabled = hapticsEnabled,
-                    repeatable = true,
-                    onDown = { onActionDown(RemoteAction.DPAD_RIGHT) },
-                    onUp = { onActionUp(RemoteAction.DPAD_RIGHT) },
-                    onTap = { onTapAction(RemoteAction.DPAD_RIGHT) },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 10.dp)
-                        .size(width = 66.dp, height = 100.dp),
-                ) { pressed ->
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(38.dp),
-                        tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                // Signature recessed OK actuator
-                TactileHoldKey(
-                    contentDescriptionText = "Confirm OK",
-                    shape = CircleShape,
-                    containerColor = TuTouchTokens.colors.keycapResting,
-                    pressedColor = MaterialTheme.colorScheme.primary,
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-                    hapticsEnabled = hapticsEnabled,
-                    repeatable = false,
-                    onDown = { onActionDown(RemoteAction.OK) },
-                    onUp = { onActionUp(RemoteAction.OK) },
-                    onTap = { onTapAction(RemoteAction.OK) },
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(92.dp),
-                ) { pressed ->
-                    Text(
-                        text = "OK",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (pressed) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TrackpadStage(
+    activeProfile: HostProfile,
     touchpadSensitivity: Float,
     scrollSensitivity: Float,
     horizontalScrollEnabled: Boolean,
@@ -777,6 +1646,10 @@ private fun TrackpadStage(
     hasGyroscope: Boolean,
     isAirMouseActive: Boolean,
     hapticsEnabled: Boolean,
+    onOpenKeyboard: () -> Unit,
+    onActionDown: (RemoteAction) -> Unit,
+    onActionUp: (RemoteAction) -> Unit,
+    onTapAction: (RemoteAction) -> Unit,
     onMouseMove: (dx: Int, dy: Int) -> Unit,
     onMouseScroll: (wheel: Int) -> Unit,
     onMouseHorizontalScroll: (wheel: Int) -> Unit,
@@ -821,7 +1694,6 @@ private fun TrackpadStage(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Clear labeled Trackpad options row (Drag Lock + Air Mouse)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -850,7 +1722,7 @@ private fun TrackpadStage(
             )
         }
 
-        // Recessed matte trackpad well
+        // Recessed matte trackpad well (now expanded without the 3-row remote deck)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -867,7 +1739,6 @@ private fun TrackpadStage(
                         val cornerLen = 10.dp.toPx()
                         val strokePx = 1.2.dp.toPx()
                         val glowRadius = 56.dp.toPx()
-                        // Cached once on size change so 120Hz touch draws allocate zero objects
                         val glowBrush = Brush.radialGradient(
                             colors = listOf(
                                 touchGlowTint.copy(alpha = 0.24f),
@@ -1092,7 +1963,7 @@ private fun TrackpadStage(
                     .fillMaxHeight(),
             ) { pressed ->
                 Text(
-                    text = "Left Click",
+                    text = "Left",
                     style = MaterialTheme.typography.labelLarge,
                     color = if (pressed || isDragLocked) {
                         MaterialTheme.colorScheme.onPrimaryContainer
@@ -1107,9 +1978,10 @@ private fun TrackpadStage(
             if (hasGyroscope) {
                 TactileMomentaryKey(
                     contentDescriptionText = "Hold to aim with Air Mouse",
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(999.dp),
                     hapticsEnabled = hapticsEnabled,
                     highlighted = isAirMouseActive,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                     onPressedChange = onSetAirMouseActive,
                     modifier = Modifier
                         .weight(0.85f)
@@ -1143,7 +2015,7 @@ private fun TrackpadStage(
             } else {
                 TactileMomentaryKey(
                     contentDescriptionText = "Middle click",
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(999.dp),
                     hapticsEnabled = hapticsEnabled,
                     highlighted = false,
                     onPressedChange = { pressed ->
@@ -1174,7 +2046,7 @@ private fun TrackpadStage(
                     .fillMaxHeight(),
             ) { pressed ->
                 Text(
-                    text = "Right Click",
+                    text = "Right",
                     style = MaterialTheme.typography.labelLarge,
                     color = if (pressed) {
                         MaterialTheme.colorScheme.onPrimaryContainer
@@ -1186,6 +2058,15 @@ private fun TrackpadStage(
                 )
             }
         }
+
+        SlimNavigationFooter(
+            activeProfile = activeProfile,
+            hapticsEnabled = hapticsEnabled,
+            onOpenKeyboard = onOpenKeyboard,
+            onActionDown = onActionDown,
+            onActionUp = onActionUp,
+            onTapAction = onTapAction,
+        )
     }
 }
 
@@ -1223,7 +2104,7 @@ private fun TrackpadOptionPill(
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier
-            .height(48.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
             .semantics {
                 role = Role.Switch
@@ -1255,406 +2136,6 @@ private fun TrackpadOptionPill(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PermanentThumbDeck(
-    activeProfile: HostProfile,
-    hapticsEnabled: Boolean,
-    onOpenKeyboard: () -> Unit,
-    onActionDown: (RemoteAction) -> Unit,
-    onActionUp: (RemoteAction) -> Unit,
-    onTapAction: (RemoteAction) -> Unit,
-) {
-    val homeLabel = if (activeProfile == HostProfile.DESKTOP) "Super" else "Home"
-    val sourceLabel = if (activeProfile == HostProfile.DESKTOP) "Switch" else "Source"
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // Prominent Keyboard bar right in the thumb & eye zone (paired cleanly with Menu)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Surface(
-                onClick = onOpenKeyboard,
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
-                modifier = Modifier
-                    .weight(1.75f)
-                    .fillMaxHeight(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Keyboard,
-                        contentDescription = null,
-                        modifier = Modifier.size(21.dp),
-                        tint = MaterialTheme.colorScheme.secondary,
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Keyboard",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            TactileHoldKey(
-                contentDescriptionText = "Menu",
-                shape = MaterialTheme.shapes.medium,
-                containerColor = TuTouchTokens.colors.keycapResting,
-                pressedColor = TuTouchTokens.colors.keycapPressed,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                hapticsEnabled = hapticsEnabled,
-                repeatable = false,
-                onDown = { onActionDown(RemoteAction.MENU) },
-                onUp = { onActionUp(RemoteAction.MENU) },
-                onTap = { onTapAction(RemoteAction.MENU) },
-                modifier = Modifier
-                    .weight(0.95f)
-                    .fillMaxHeight(),
-            ) { pressed ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Menu,
-                        contentDescription = null,
-                        modifier = Modifier.size(19.dp),
-                        tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Menu",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-
-        // Core 4-button navigation strip (high-contrast labels for dim living rooms)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            DeckActionKey(
-                label = "Back",
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                hapticsEnabled = hapticsEnabled,
-                onDown = { onActionDown(RemoteAction.BACK) },
-                onUp = { onActionUp(RemoteAction.BACK) },
-                onTap = { onTapAction(RemoteAction.BACK) },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-            DeckActionKey(
-                label = homeLabel,
-                icon = Icons.Rounded.Home,
-                hapticsEnabled = hapticsEnabled,
-                emphasized = true,
-                onDown = { onActionDown(RemoteAction.HOME) },
-                onUp = { onActionUp(RemoteAction.HOME) },
-                onTap = { onTapAction(RemoteAction.HOME) },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-            DeckActionKey(
-                label = sourceLabel,
-                icon = Icons.AutoMirrored.Rounded.Input,
-                hapticsEnabled = hapticsEnabled,
-                onDown = { onActionDown(RemoteAction.SOURCE) },
-                onUp = { onActionUp(RemoteAction.SOURCE) },
-                onTap = { onTapAction(RemoteAction.SOURCE) },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-            DeckActionKey(
-                label = "Mute",
-                icon = Icons.AutoMirrored.Rounded.VolumeOff,
-                hapticsEnabled = hapticsEnabled,
-                onDown = { onActionDown(RemoteAction.MUTE) },
-                onUp = { onActionUp(RemoteAction.MUTE) },
-                onTap = { onTapAction(RemoteAction.MUTE) },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-        }
-
-        // Bottom hardware strip: clearly labeled Vol − / Vol + rocker + Media transport
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Unified Volume Rocker with explicit Vol − / Vol + labels
-            Surface(
-                modifier = Modifier
-                    .weight(1.1f)
-                    .fillMaxHeight(),
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TactileHoldKey(
-                        contentDescriptionText = "Volume down",
-                        shape = RoundedCornerShape(999.dp),
-                        containerColor = Color.Transparent,
-                        pressedColor = TuTouchTokens.colors.keycapPressed,
-                        border = null,
-                        hapticsEnabled = hapticsEnabled,
-                        repeatable = true,
-                        onDown = { onActionDown(RemoteAction.VOLUME_DOWN) },
-                        onUp = { onActionUp(RemoteAction.VOLUME_DOWN) },
-                        onTap = { onTapAction(RemoteAction.VOLUME_DOWN) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) { pressed ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp),
-                                tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Vol −",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(20.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
-
-                    TactileHoldKey(
-                        contentDescriptionText = "Volume up",
-                        shape = RoundedCornerShape(999.dp),
-                        containerColor = Color.Transparent,
-                        pressedColor = TuTouchTokens.colors.keycapPressed,
-                        border = null,
-                        hapticsEnabled = hapticsEnabled,
-                        repeatable = true,
-                        onDown = { onActionDown(RemoteAction.VOLUME_UP) },
-                        onUp = { onActionUp(RemoteAction.VOLUME_UP) },
-                        onTap = { onTapAction(RemoteAction.VOLUME_UP) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) { pressed ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp),
-                                tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Vol +",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Unified Media Transport
-            Surface(
-                modifier = Modifier
-                    .weight(1.1f)
-                    .fillMaxHeight(),
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TactileHoldKey(
-                        contentDescriptionText = "Previous track",
-                        shape = RoundedCornerShape(999.dp),
-                        containerColor = Color.Transparent,
-                        pressedColor = TuTouchTokens.colors.keycapPressed,
-                        border = null,
-                        hapticsEnabled = hapticsEnabled,
-                        repeatable = false,
-                        onDown = { onActionDown(RemoteAction.MEDIA_PREV) },
-                        onUp = { onActionUp(RemoteAction.MEDIA_PREV) },
-                        onTap = { onTapAction(RemoteAction.MEDIA_PREV) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) { pressed ->
-                        Icon(
-                            imageVector = Icons.Rounded.SkipPrevious,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-
-                    TactileHoldKey(
-                        contentDescriptionText = "Play or pause",
-                        shape = RoundedCornerShape(999.dp),
-                        containerColor = TuTouchTokens.colors.keycapResting,
-                        pressedColor = MaterialTheme.colorScheme.primary,
-                        border = null,
-                        hapticsEnabled = hapticsEnabled,
-                        repeatable = false,
-                        onDown = { onActionDown(RemoteAction.PLAY_PAUSE) },
-                        onUp = { onActionUp(RemoteAction.PLAY_PAUSE) },
-                        onTap = { onTapAction(RemoteAction.PLAY_PAUSE) },
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .fillMaxHeight(),
-                    ) { pressed ->
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (pressed) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                        )
-                    }
-
-                    TactileHoldKey(
-                        contentDescriptionText = "Next track",
-                        shape = RoundedCornerShape(999.dp),
-                        containerColor = Color.Transparent,
-                        pressedColor = TuTouchTokens.colors.keycapPressed,
-                        border = null,
-                        hapticsEnabled = hapticsEnabled,
-                        repeatable = false,
-                        onDown = { onActionDown(RemoteAction.MEDIA_NEXT) },
-                        onUp = { onActionUp(RemoteAction.MEDIA_NEXT) },
-                        onTap = { onTapAction(RemoteAction.MEDIA_NEXT) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) { pressed ->
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeckActionKey(
-    label: String,
-    icon: ImageVector,
-    hapticsEnabled: Boolean,
-    onDown: () -> Unit,
-    onUp: () -> Unit,
-    onTap: () -> Unit,
-    modifier: Modifier = Modifier,
-    emphasized: Boolean = false,
-) {
-    TactileHoldKey(
-        contentDescriptionText = label,
-        shape = MaterialTheme.shapes.medium,
-        containerColor = if (emphasized) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-        } else {
-            TuTouchTokens.colors.keycapResting
-        },
-        pressedColor = TuTouchTokens.colors.keycapPressed,
-        border = BorderStroke(
-            1.dp,
-            if (emphasized) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
-        hapticsEnabled = hapticsEnabled,
-        repeatable = false,
-        onDown = onDown,
-        onUp = onUp,
-        onTap = onTap,
-        modifier = modifier,
-    ) { pressed ->
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(19.dp),
-                tint = when {
-                    pressed || emphasized -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (emphasized) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

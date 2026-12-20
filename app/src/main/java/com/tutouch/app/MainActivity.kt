@@ -220,9 +220,12 @@ private fun TuTouchAppShell(
                             },
                         )
 
+                        val connectedHost = (uiState.connectionState as? ConnectionState.Connected)?.host
                         ControllerScreen(
                             mode = uiState.controllerMode,
                             activeProfile = uiState.activeProfile,
+                            isConnected = uiState.isConnected,
+                            connectedHostName = connectedHost?.name,
                             showPresenterMode = uiState.settings.showPresenterMode,
                             touchpadSensitivity = uiState.settings.touchpadSensitivity,
                             scrollSensitivity = uiState.settings.scrollSensitivity,
@@ -237,6 +240,7 @@ private fun TuTouchAppShell(
                                 viewModel.releaseAllInputs()
                                 isKeyboardOpen = true
                             },
+                            onTriggerHostPower = { viewModel.tapRemoteAction(RemoteAction.POWER) },
                             onActionDown = viewModel::sendRemoteActionDown,
                             onActionUp = viewModel::sendRemoteActionUp,
                             onTapAction = viewModel::tapRemoteAction,
