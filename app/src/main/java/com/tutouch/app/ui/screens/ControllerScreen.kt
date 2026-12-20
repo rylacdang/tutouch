@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -450,6 +451,11 @@ private fun RemoteStage(
     onTapAction: (RemoteAction) -> Unit,
 ) {
     val hw = TuTouchTokens.colors
+    val isCompactHeight = LocalConfiguration.current.screenHeightDp < COMPACT_SCREEN_HEIGHT_DP
+    val topCircleSize = if (isCompactHeight) 48.dp else 52.dp
+    val lowerMinHeight = if (isCompactHeight) 154.dp else 168.dp
+    val lowerMaxHeight = if (isCompactHeight) 186.dp else 212.dp
+    val keyboardPillHeight = if (isCompactHeight) 48.dp else 50.dp
     val homeLabel = if (activeProfile == HostProfile.DESKTOP) "Super" else "Home"
     val sourceLabel = if (activeProfile == HostProfile.DESKTOP) "Switch" else "Source"
 
@@ -469,6 +475,7 @@ private fun RemoteStage(
             RemoteLabeledCircleClickKey(
                 label = "Power",
                 icon = Icons.Rounded.PowerSettingsNew,
+                circleSize = topCircleSize,
                 topColor = hw.vermilionTop,
                 bottomColor = hw.vermilionBottom,
                 rimColor = hw.vermilionRim,
@@ -480,6 +487,7 @@ private fun RemoteStage(
             RemoteLabeledCircleHoldKey(
                 label = sourceLabel,
                 icon = Icons.AutoMirrored.Rounded.Input,
+                circleSize = topCircleSize,
                 hapticsEnabled = hapticsEnabled,
                 onDown = { onActionDown(RemoteAction.SOURCE) },
                 onUp = { onActionUp(RemoteAction.SOURCE) },
@@ -489,6 +497,7 @@ private fun RemoteStage(
             RemoteLabeledCircleHoldKey(
                 label = homeLabel,
                 icon = Icons.Rounded.Home,
+                circleSize = topCircleSize,
                 hapticsEnabled = hapticsEnabled,
                 bevelTopColor = hw.sandTop,
                 bevelBottomColor = hw.sandBottom,
@@ -505,6 +514,7 @@ private fun RemoteStage(
             RemoteLabeledCircleHoldKey(
                 label = "Menu",
                 icon = Icons.Rounded.Menu,
+                circleSize = topCircleSize,
                 hapticsEnabled = hapticsEnabled,
                 onDown = { onActionDown(RemoteAction.MENU) },
                 onUp = { onActionUp(RemoteAction.MENU) },
@@ -517,10 +527,11 @@ private fun RemoteStage(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1.06f)
-                .padding(vertical = 4.dp),
+                .padding(vertical = if (isCompactHeight) 2.dp else 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             SculptedDPadWheel(
+                isCompact = isCompactHeight,
                 hapticsEnabled = hapticsEnabled,
                 onActionDown = onActionDown,
                 onActionUp = onActionUp,
@@ -533,7 +544,7 @@ private fun RemoteStage(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.96f)
-                .sizeIn(minHeight = 168.dp, maxHeight = 212.dp)
+                .sizeIn(minHeight = lowerMinHeight, maxHeight = lowerMaxHeight)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -546,6 +557,7 @@ private fun RemoteStage(
                 contentAlignment = Alignment.Center,
             ) {
                 VerticalVolumeRocker(
+                    isCompact = isCompactHeight,
                     hapticsEnabled = hapticsEnabled,
                     onActionDown = onActionDown,
                     onActionUp = onActionUp,
@@ -564,6 +576,7 @@ private fun RemoteStage(
                 RemoteCenterCompactCircleKey(
                     label = "Mute",
                     icon = Icons.AutoMirrored.Rounded.VolumeOff,
+                    isCompact = isCompactHeight,
                     hapticsEnabled = hapticsEnabled,
                     onDown = { onActionDown(RemoteAction.MUTE) },
                     onUp = { onActionUp(RemoteAction.MUTE) },
@@ -572,6 +585,7 @@ private fun RemoteStage(
                 RemoteCenterCompactCircleKey(
                     label = "Back",
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    isCompact = isCompactHeight,
                     hapticsEnabled = hapticsEnabled,
                     onDown = { onActionDown(RemoteAction.BACK) },
                     onUp = { onActionUp(RemoteAction.BACK) },
@@ -580,6 +594,7 @@ private fun RemoteStage(
                 RemoteCenterCompactCircleKey(
                     label = "Search",
                     icon = Icons.Rounded.Search,
+                    isCompact = isCompactHeight,
                     hapticsEnabled = hapticsEnabled,
                     onDown = { onActionDown(RemoteAction.SEARCH) },
                     onUp = { onActionUp(RemoteAction.SEARCH) },
@@ -595,6 +610,7 @@ private fun RemoteStage(
                 contentAlignment = Alignment.Center,
             ) {
                 VerticalMediaRocker(
+                    isCompact = isCompactHeight,
                     hapticsEnabled = hapticsEnabled,
                     onActionDown = onActionDown,
                     onActionUp = onActionUp,
@@ -603,7 +619,7 @@ private fun RemoteStage(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 8.dp))
 
         // 4. Prominent bottom Keyboard & Numpad pill (slide-up sheet trigger — NOT a bottom navbar)
         SkeuoActionButton(
@@ -621,7 +637,7 @@ private fun RemoteStage(
             onClick = onOpenKeyboard,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(keyboardPillHeight),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -649,6 +665,7 @@ private fun RemoteStage(
 private fun RemoteLabeledCircleClickKey(
     label: String,
     icon: ImageVector,
+    circleSize: androidx.compose.ui.unit.Dp,
     topColor: Color,
     bottomColor: Color,
     rimColor: Color,
@@ -658,7 +675,7 @@ private fun RemoteLabeledCircleClickKey(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         SkeuoActionButton(
             contentDescriptionText = label,
@@ -669,12 +686,12 @@ private fun RemoteLabeledCircleClickKey(
             borderBottomColor = borderBottomColor,
             shadowElevation = 6.dp,
             onClick = onClick,
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier.size(circleSize),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(23.dp),
                 tint = iconTint,
             )
         }
@@ -691,6 +708,7 @@ private fun RemoteLabeledCircleClickKey(
 private fun RemoteLabeledCircleHoldKey(
     label: String,
     icon: ImageVector,
+    circleSize: androidx.compose.ui.unit.Dp,
     hapticsEnabled: Boolean,
     onDown: () -> Unit,
     onUp: () -> Unit,
@@ -705,7 +723,7 @@ private fun RemoteLabeledCircleHoldKey(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         TactileHoldKey(
             contentDescriptionText = label,
@@ -722,12 +740,12 @@ private fun RemoteLabeledCircleHoldKey(
             onDown = onDown,
             onUp = onUp,
             onTap = onTap,
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier.size(circleSize),
         ) { pressed ->
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(23.dp),
+                modifier = Modifier.size(22.dp),
                 tint = if (pressed) pressedIconTint else iconTint,
             )
         }
@@ -744,14 +762,16 @@ private fun RemoteLabeledCircleHoldKey(
 private fun RemoteCenterCompactCircleKey(
     label: String,
     icon: ImageVector,
+    isCompact: Boolean,
     hapticsEnabled: Boolean,
     onDown: () -> Unit,
     onUp: () -> Unit,
     onTap: () -> Unit,
 ) {
+    val capSize = if (isCompact) 40.dp else 44.dp
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         TactileHoldKey(
             contentDescriptionText = label,
@@ -760,22 +780,22 @@ private fun RemoteCenterCompactCircleKey(
             repeatable = false,
             useBevel = true,
             shadowElevation = 4.dp,
-            minTouchSize = 46.dp,
+            minTouchSize = capSize,
             onDown = onDown,
             onUp = onUp,
             onTap = onTap,
-            modifier = Modifier.size(46.dp),
+            modifier = Modifier.size(capSize),
         ) { pressed ->
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(if (isCompact) 18.dp else 20.dp),
                 tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
@@ -784,6 +804,7 @@ private fun RemoteCenterCompactCircleKey(
 
 @Composable
 private fun SculptedDPadWheel(
+    isCompact: Boolean,
     hapticsEnabled: Boolean,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
@@ -791,18 +812,25 @@ private fun SculptedDPadWheel(
 ) {
     val hw = TuTouchTokens.colors
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val maxWheelSize = if (isCompact) 196.dp else 232.dp
+    val minWheelSize = if (isCompact) 164.dp else 176.dp
+    val dirLength = if (isCompact) 76.dp else 88.dp
+    val dirDepth = if (isCompact) 44.dp else 52.dp
+    val collarSize = if (isCompact) 74.dp else 84.dp
+    val okSize = if (isCompact) 66.dp else 76.dp
+    val arrowSize = if (isCompact) 30.dp else 34.dp
 
     // Outer recessed circular dish housing the raised sculpted wheel
     SkeuoRecessedContainer(
         shape = CircleShape,
         modifier = Modifier
-            .sizeIn(minWidth = 176.dp, minHeight = 176.dp, maxWidth = 232.dp, maxHeight = 232.dp)
+            .sizeIn(minWidth = minWheelSize, minHeight = minWheelSize, maxWidth = maxWheelSize, maxHeight = maxWheelSize)
             .aspectRatio(1f),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(7.dp)
+                .padding(if (isCompact) 6.dp else 7.dp)
                 .shadow(
                     elevation = 8.dp,
                     shape = CircleShape,
@@ -849,24 +877,25 @@ private fun SculptedDPadWheel(
             // Up
             TactileHoldKey(
                 contentDescriptionText = "Navigate up",
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 containerColor = Color.Transparent,
                 pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
                 border = null,
                 hapticsEnabled = hapticsEnabled,
                 repeatable = true,
+                minTouchSize = dirDepth,
                 onDown = { onActionDown(RemoteAction.DPAD_UP) },
                 onUp = { onActionUp(RemoteAction.DPAD_UP) },
                 onTap = { onTapAction(RemoteAction.DPAD_UP) },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 6.dp)
-                    .size(width = 96.dp, height = 58.dp),
+                    .padding(top = 4.dp)
+                    .size(width = dirLength, height = dirDepth),
             ) { pressed ->
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowUp,
                     contentDescription = null,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(arrowSize),
                     tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -874,24 +903,25 @@ private fun SculptedDPadWheel(
             // Down
             TactileHoldKey(
                 contentDescriptionText = "Navigate down",
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 containerColor = Color.Transparent,
                 pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
                 border = null,
                 hapticsEnabled = hapticsEnabled,
                 repeatable = true,
+                minTouchSize = dirDepth,
                 onDown = { onActionDown(RemoteAction.DPAD_DOWN) },
                 onUp = { onActionUp(RemoteAction.DPAD_DOWN) },
                 onTap = { onTapAction(RemoteAction.DPAD_DOWN) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 6.dp)
-                    .size(width = 96.dp, height = 58.dp),
+                    .padding(bottom = 4.dp)
+                    .size(width = dirLength, height = dirDepth),
             ) { pressed ->
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(arrowSize),
                     tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -899,24 +929,25 @@ private fun SculptedDPadWheel(
             // Left
             TactileHoldKey(
                 contentDescriptionText = "Navigate left",
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 containerColor = Color.Transparent,
                 pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
                 border = null,
                 hapticsEnabled = hapticsEnabled,
                 repeatable = true,
+                minTouchSize = dirDepth,
                 onDown = { onActionDown(RemoteAction.DPAD_LEFT) },
                 onUp = { onActionUp(RemoteAction.DPAD_LEFT) },
                 onTap = { onTapAction(RemoteAction.DPAD_LEFT) },
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 6.dp)
-                    .size(width = 58.dp, height = 96.dp),
+                    .padding(start = 4.dp)
+                    .size(width = dirDepth, height = dirLength),
             ) { pressed ->
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = null,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(arrowSize),
                     tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -924,33 +955,34 @@ private fun SculptedDPadWheel(
             // Right
             TactileHoldKey(
                 contentDescriptionText = "Navigate right",
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 containerColor = Color.Transparent,
                 pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
                 border = null,
                 hapticsEnabled = hapticsEnabled,
                 repeatable = true,
+                minTouchSize = dirDepth,
                 onDown = { onActionDown(RemoteAction.DPAD_RIGHT) },
                 onUp = { onActionUp(RemoteAction.DPAD_RIGHT) },
                 onTap = { onTapAction(RemoteAction.DPAD_RIGHT) },
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 6.dp)
-                    .size(width = 58.dp, height = 96.dp),
+                    .padding(end = 4.dp)
+                    .size(width = dirDepth, height = dirLength),
             ) { pressed ->
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(arrowSize),
                     tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
 
-            // Sculpted Signal Vermilion center OK dome sitting inside a subtle dark collar
+            // Sculpted Signal Vermilion center OK dome sitting inside a recessed collar
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(86.dp)
+                    .size(collarSize)
                     .clip(CircleShape)
                     .background(hw.recessedWellTop),
                 contentAlignment = Alignment.Center,
@@ -970,11 +1002,11 @@ private fun SculptedDPadWheel(
                     onDown = { onActionDown(RemoteAction.OK) },
                     onUp = { onActionUp(RemoteAction.OK) },
                     onTap = { onTapAction(RemoteAction.OK) },
-                    modifier = Modifier.size(78.dp),
+                    modifier = Modifier.size(okSize),
                 ) {
                     Text(
                         text = "OK",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = if (isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
@@ -986,6 +1018,7 @@ private fun SculptedDPadWheel(
 
 @Composable
 private fun VerticalVolumeRocker(
+    isCompact: Boolean,
     hapticsEnabled: Boolean,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
@@ -997,7 +1030,7 @@ private fun VerticalVolumeRocker(
 
     Box(
         modifier = Modifier
-            .width(74.dp)
+            .width(if (isCompact) 68.dp else 74.dp)
             .fillMaxHeight()
             .padding(vertical = 4.dp)
             .shadow(
@@ -1088,6 +1121,7 @@ private fun VerticalVolumeRocker(
 
 @Composable
 private fun VerticalMediaRocker(
+    isCompact: Boolean,
     hapticsEnabled: Boolean,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
@@ -1096,17 +1130,18 @@ private fun VerticalMediaRocker(
     val hw = TuTouchTokens.colors
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
     val pillShape = RoundedCornerShape(999.dp)
+    val playDomeSize = if (isCompact) 44.dp else 48.dp
 
     Column(
         modifier = Modifier
             .fillMaxHeight()
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Box(
             modifier = Modifier
-                .width(74.dp)
+                .width(if (isCompact) 68.dp else 74.dp)
                 .weight(1f)
                 .shadow(
                     elevation = 6.dp,
@@ -1143,7 +1178,7 @@ private fun VerticalMediaRocker(
                     border = null,
                     hapticsEnabled = hapticsEnabled,
                     repeatable = false,
-                    minTouchSize = 44.dp,
+                    minTouchSize = 40.dp,
                     onDown = { onActionDown(RemoteAction.MEDIA_NEXT) },
                     onUp = { onActionUp(RemoteAction.MEDIA_NEXT) },
                     onTap = { onTapAction(RemoteAction.MEDIA_NEXT) },
@@ -1154,7 +1189,7 @@ private fun VerticalMediaRocker(
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(21.dp),
                         tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -1172,15 +1207,16 @@ private fun VerticalMediaRocker(
                     pressedBottomColor = hw.vermilionPressedBottom,
                     rimHighlightColor = hw.vermilionRim,
                     shadowElevation = 5.dp,
+                    minTouchSize = playDomeSize,
                     onDown = { onActionDown(RemoteAction.PLAY_PAUSE) },
                     onUp = { onActionUp(RemoteAction.PLAY_PAUSE) },
                     onTap = { onTapAction(RemoteAction.PLAY_PAUSE) },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(playDomeSize),
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_widget_play_pause),
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(if (isCompact) 20.dp else 22.dp),
                         tint = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
@@ -1193,7 +1229,7 @@ private fun VerticalMediaRocker(
                     border = null,
                     hapticsEnabled = hapticsEnabled,
                     repeatable = false,
-                    minTouchSize = 44.dp,
+                    minTouchSize = 40.dp,
                     onDown = { onActionDown(RemoteAction.MEDIA_PREV) },
                     onUp = { onActionUp(RemoteAction.MEDIA_PREV) },
                     onTap = { onTapAction(RemoteAction.MEDIA_PREV) },
@@ -1204,7 +1240,7 @@ private fun VerticalMediaRocker(
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(21.dp),
                         tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -1215,7 +1251,7 @@ private fun VerticalMediaRocker(
             text = "MEDIA",
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 10.sp,
-                lineHeight = 12.sp,
+                lineHeight = 11.sp,
                 letterSpacing = 1.sp,
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2169,7 +2205,18 @@ private fun TrackpadFloatingChip(
                 selected = active
                 contentDescription = label
             }
-            .clickable(enabled = enabled, onClick = onClick)
+            .then(
+                if (enabled) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    // Absorb accidental taps on disabled No-Gyro chip so they never trigger a trackpad click
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false).consume()
+                        }
+                    }
+                },
+            )
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -2196,6 +2243,7 @@ private fun TrackpadFloatingChip(
     }
 }
 
+private const val COMPACT_SCREEN_HEIGHT_DP = 740
 private const val TAP_MAX_DURATION_MS = 280L
 private const val POINTER_BASE_GAIN = TrackpadMotionMath.DEFAULT_POINTER_BASE_GAIN
 private const val SCROLL_BASE_GAIN = 0.08f
