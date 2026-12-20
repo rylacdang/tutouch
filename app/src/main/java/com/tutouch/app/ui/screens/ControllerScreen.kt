@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -58,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +84,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -100,7 +104,10 @@ import com.tutouch.app.ui.components.SkeuoRecessedContainer
 import com.tutouch.app.ui.components.TactileHoldKey
 import com.tutouch.app.ui.components.TactileMomentaryKey
 import com.tutouch.app.ui.theme.TuTouchTokens
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.atan2
 
 /**
  * TuTouch v2.0 adaptive controller surface (zero bottom navigation bar):
@@ -452,9 +459,9 @@ private fun RemoteStage(
 ) {
     val hw = TuTouchTokens.colors
     val isCompactHeight = LocalConfiguration.current.screenHeightDp < COMPACT_SCREEN_HEIGHT_DP
-    val topCircleSize = if (isCompactHeight) 48.dp else 52.dp
-    val lowerMinHeight = if (isCompactHeight) 154.dp else 168.dp
-    val lowerMaxHeight = if (isCompactHeight) 186.dp else 212.dp
+    val topCircleSize = if (isCompactHeight) 48.dp else 54.dp
+    val lowerMinHeight = if (isCompactHeight) 174.dp else 212.dp
+    val lowerMaxHeight = if (isCompactHeight) 208.dp else 252.dp
     val keyboardPillHeight = if (isCompactHeight) 48.dp else 50.dp
     val homeLabel = if (activeProfile == HostProfile.DESKTOP) "Super" else "Home"
     val sourceLabel = if (activeProfile == HostProfile.DESKTOP) "Switch" else "Source"
@@ -646,13 +653,17 @@ private fun RemoteStage(
                 Icon(
                     imageVector = Icons.Rounded.Keyboard,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .offset(y = 0.5.dp),
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = "Keyboard & Numpad",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        lineHeight = MaterialTheme.typography.titleSmall.fontSize,
+                    ),
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     maxLines = 1,
                 )
@@ -768,10 +779,10 @@ private fun RemoteCenterCompactCircleKey(
     onUp: () -> Unit,
     onTap: () -> Unit,
 ) {
-    val capSize = if (isCompact) 40.dp else 44.dp
+    val capSize = if (isCompact) 46.dp else 54.dp
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(1.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         TactileHoldKey(
             contentDescriptionText = label,
@@ -779,7 +790,7 @@ private fun RemoteCenterCompactCircleKey(
             hapticsEnabled = hapticsEnabled,
             repeatable = false,
             useBevel = true,
-            shadowElevation = 4.dp,
+            shadowElevation = 5.dp,
             minTouchSize = capSize,
             onDown = onDown,
             onUp = onUp,
@@ -789,13 +800,13 @@ private fun RemoteCenterCompactCircleKey(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(if (isCompact) 18.dp else 20.dp),
+                modifier = Modifier.size(if (isCompact) 20.dp else 23.dp),
                 tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
@@ -812,15 +823,23 @@ private fun SculptedDPadWheel(
 ) {
     val hw = TuTouchTokens.colors
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
-    val maxWheelSize = if (isCompact) 196.dp else 232.dp
-    val minWheelSize = if (isCompact) 164.dp else 176.dp
-    val dirLength = if (isCompact) 76.dp else 88.dp
-    val dirDepth = if (isCompact) 44.dp else 52.dp
-    val collarSize = if (isCompact) 74.dp else 84.dp
-    val okSize = if (isCompact) 66.dp else 76.dp
-    val arrowSize = if (isCompact) 30.dp else 34.dp
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
 
-    // Outer recessed circular dish housing the raised sculpted wheel
+    val latestHaptics by rememberUpdatedState(hapticsEnabled)
+    val latestOnTap by rememberUpdatedState(onTapAction)
+
+    var pressedDirection by remember { mutableStateOf<RemoteAction?>(null) }
+
+    val maxWheelSize = if (isCompact) 200.dp else 242.dp
+    val minWheelSize = if (isCompact) 168.dp else 184.dp
+    val collarSize = if (isCompact) 76.dp else 88.dp
+    val okSize = if (isCompact) 68.dp else 80.dp
+    val arrowSize = if (isCompact) 30.dp else 34.dp
+    val arrowEdgeInset = if (isCompact) 14.dp else 18.dp
+
+    // Outer recessed circular dish housing the raised sculpted 4-wedge wheel
     SkeuoRecessedContainer(
         shape = CircleShape,
         modifier = Modifier
@@ -843,24 +862,79 @@ private fun SculptedDPadWheel(
                     val wheelBrush = Brush.verticalGradient(
                         colors = listOf(hw.keycapTop, hw.keycapBottom),
                     )
-                    val grooveColor = outlineVariant.copy(alpha = if (hw.isLight) 0.85f else 0.75f)
-                    val strokePx = 1.2.dp.toPx()
+                    val pressedWedgeBrush = Brush.verticalGradient(
+                        colors = listOf(hw.keycapPressedTop, hw.keycapPressedBottom),
+                    )
+                    val pressedAccentWash = primaryColor.copy(alpha = if (hw.isLight) 0.14f else 0.20f)
+                    val seamDarkColor = if (hw.isLight) {
+                        outlineVariant.copy(alpha = 0.95f)
+                    } else {
+                        Color(0xFF0A0908)
+                    }
+                    val seamHighlightColor = if (hw.isLight) {
+                        Color.White.copy(alpha = 0.85f)
+                    } else {
+                        hw.keycapRimLight.copy(alpha = 0.55f)
+                    }
+                    val darkStrokePx = if (hw.isLight) 1.5.dp.toPx() else 2.2.dp.toPx()
+                    val highlightStrokePx = 1.dp.toPx()
+                    val highlightShiftPx = 1.1.dp.toPx()
 
                     onDrawBehind {
+                        // 1. Base beveled circular wheel
                         drawCircle(brush = wheelBrush)
-                        // Subtle 45-degree molded radial seams framing the four directional pads
-                        val diagInset = size.minDimension * 0.15f
+
+                        // 2. Full 90-degree wedge cut press highlight spanning rim-to-collar
+                        val activeDir = pressedDirection
+                        if (activeDir != null) {
+                            val startAngle = when (activeDir) {
+                                RemoteAction.DPAD_UP -> -135f
+                                RemoteAction.DPAD_RIGHT -> -45f
+                                RemoteAction.DPAD_DOWN -> 45f
+                                RemoteAction.DPAD_LEFT -> 135f
+                                else -> null
+                            }
+                            if (startAngle != null) {
+                                drawArc(
+                                    brush = pressedWedgeBrush,
+                                    startAngle = startAngle,
+                                    sweepAngle = 90f,
+                                    useCenter = true,
+                                )
+                                drawArc(
+                                    color = pressedAccentWash,
+                                    startAngle = startAngle,
+                                    sweepAngle = 90f,
+                                    useCenter = true,
+                                )
+                            }
+                        }
+
+                        // 3. Sculpted 2-pass 45-degree molded diagonal grooves (crisp in Dark & Light)
                         drawLine(
-                            color = grooveColor,
-                            start = Offset(diagInset, diagInset),
-                            end = Offset(size.width - diagInset, size.height - diagInset),
-                            strokeWidth = strokePx,
+                            color = seamDarkColor,
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, size.height),
+                            strokeWidth = darkStrokePx,
                         )
                         drawLine(
-                            color = grooveColor,
-                            start = Offset(size.width - diagInset, diagInset),
-                            end = Offset(diagInset, size.height - diagInset),
-                            strokeWidth = strokePx,
+                            color = seamHighlightColor,
+                            start = Offset(highlightShiftPx, -highlightShiftPx),
+                            end = Offset(size.width + highlightShiftPx, size.height - highlightShiftPx),
+                            strokeWidth = highlightStrokePx,
+                        )
+
+                        drawLine(
+                            color = seamDarkColor,
+                            start = Offset(size.width, 0f),
+                            end = Offset(0f, size.height),
+                            strokeWidth = darkStrokePx,
+                        )
+                        drawLine(
+                            color = seamHighlightColor,
+                            start = Offset(size.width + highlightShiftPx, highlightShiftPx),
+                            end = Offset(highlightShiftPx, size.height + highlightShiftPx),
+                            strokeWidth = highlightStrokePx,
                         )
                     }
                 }
@@ -872,109 +946,162 @@ private fun SculptedDPadWheel(
                         ),
                     ),
                     shape = CircleShape,
-                ),
+                )
+                .pointerInput(collarSize) {
+                    val innerDeadRadiusPx = (collarSize / 2).toPx()
+                    awaitEachGesture {
+                        // requireUnconsumed = true ensures taps on the center OK dome never reach the ring
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val outerRadiusPx = minOf(cx, cy)
+                        val dx = down.position.x - cx
+                        val dy = down.position.y - cy
+                        val distSq = dx * dx + dy * dy
+                        if (distSq <= innerDeadRadiusPx * innerDeadRadiusPx ||
+                            distSq > outerRadiusPx * outerRadiusPx
+                        ) {
+                            return@awaitEachGesture
+                        }
+
+                        val angleDeg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble()))
+
+                        val direction = when {
+                            angleDeg >= -135.0 && angleDeg < -45.0 -> RemoteAction.DPAD_UP
+                            angleDeg >= -45.0 && angleDeg < 45.0 -> RemoteAction.DPAD_RIGHT
+                            angleDeg >= 45.0 && angleDeg < 135.0 -> RemoteAction.DPAD_DOWN
+                            else -> RemoteAction.DPAD_LEFT
+                        }
+
+                        down.consume()
+                        pressedDirection = direction
+                        if (latestHaptics) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+
+                        val repeatJob = scope.launch {
+                            latestOnTap(direction)
+                            delay(DPAD_REPEAT_INITIAL_DELAY_MS)
+                            while (true) {
+                                latestOnTap(direction)
+                                delay(DPAD_REPEAT_INTERVAL_MS)
+                            }
+                        }
+
+                        try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            repeatJob.cancel()
+                            pressedDirection = null
+                        }
+                    }
+                },
         ) {
-            // Up
-            TactileHoldKey(
-                contentDescriptionText = "Navigate up",
-                shape = RoundedCornerShape(24.dp),
-                containerColor = Color.Transparent,
-                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
-                border = null,
-                hapticsEnabled = hapticsEnabled,
-                repeatable = true,
-                minTouchSize = dirDepth,
-                onDown = { onActionDown(RemoteAction.DPAD_UP) },
-                onUp = { onActionUp(RemoteAction.DPAD_UP) },
-                onTap = { onTapAction(RemoteAction.DPAD_UP) },
+            // Up indicator + TalkBack accessibility action
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 4.dp)
-                    .size(width = dirLength, height = dirDepth),
-            ) { pressed ->
+                    .padding(top = arrowEdgeInset)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Navigate up"
+                        onClick {
+                            onTapAction(RemoteAction.DPAD_UP)
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowUp,
                     contentDescription = null,
                     modifier = Modifier.size(arrowSize),
-                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    tint = if (pressedDirection == RemoteAction.DPAD_UP) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 )
             }
 
-            // Down
-            TactileHoldKey(
-                contentDescriptionText = "Navigate down",
-                shape = RoundedCornerShape(24.dp),
-                containerColor = Color.Transparent,
-                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
-                border = null,
-                hapticsEnabled = hapticsEnabled,
-                repeatable = true,
-                minTouchSize = dirDepth,
-                onDown = { onActionDown(RemoteAction.DPAD_DOWN) },
-                onUp = { onActionUp(RemoteAction.DPAD_DOWN) },
-                onTap = { onTapAction(RemoteAction.DPAD_DOWN) },
+            // Down indicator + TalkBack accessibility action
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 4.dp)
-                    .size(width = dirLength, height = dirDepth),
-            ) { pressed ->
+                    .padding(bottom = arrowEdgeInset)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Navigate down"
+                        onClick {
+                            onTapAction(RemoteAction.DPAD_DOWN)
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
                     modifier = Modifier.size(arrowSize),
-                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    tint = if (pressedDirection == RemoteAction.DPAD_DOWN) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 )
             }
 
-            // Left
-            TactileHoldKey(
-                contentDescriptionText = "Navigate left",
-                shape = RoundedCornerShape(24.dp),
-                containerColor = Color.Transparent,
-                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
-                border = null,
-                hapticsEnabled = hapticsEnabled,
-                repeatable = true,
-                minTouchSize = dirDepth,
-                onDown = { onActionDown(RemoteAction.DPAD_LEFT) },
-                onUp = { onActionUp(RemoteAction.DPAD_LEFT) },
-                onTap = { onTapAction(RemoteAction.DPAD_LEFT) },
+            // Left indicator + TalkBack accessibility action
+            Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 4.dp)
-                    .size(width = dirDepth, height = dirLength),
-            ) { pressed ->
+                    .padding(start = arrowEdgeInset)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Navigate left"
+                        onClick {
+                            onTapAction(RemoteAction.DPAD_LEFT)
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = null,
                     modifier = Modifier.size(arrowSize),
-                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    tint = if (pressedDirection == RemoteAction.DPAD_LEFT) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 )
             }
 
-            // Right
-            TactileHoldKey(
-                contentDescriptionText = "Navigate right",
-                shape = RoundedCornerShape(24.dp),
-                containerColor = Color.Transparent,
-                pressedColor = hw.keycapPressedTop.copy(alpha = 0.72f),
-                border = null,
-                hapticsEnabled = hapticsEnabled,
-                repeatable = true,
-                minTouchSize = dirDepth,
-                onDown = { onActionDown(RemoteAction.DPAD_RIGHT) },
-                onUp = { onActionUp(RemoteAction.DPAD_RIGHT) },
-                onTap = { onTapAction(RemoteAction.DPAD_RIGHT) },
+            // Right indicator + TalkBack accessibility action
+            Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp)
-                    .size(width = dirDepth, height = dirLength),
-            ) { pressed ->
+                    .padding(end = arrowEdgeInset)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Navigate right"
+                        onClick {
+                            onTapAction(RemoteAction.DPAD_RIGHT)
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     modifier = Modifier.size(arrowSize),
-                    tint = if (pressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    tint = if (pressedDirection == RemoteAction.DPAD_RIGHT) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 )
             }
 
@@ -2244,6 +2371,8 @@ private fun TrackpadFloatingChip(
 }
 
 private const val COMPACT_SCREEN_HEIGHT_DP = 740
+private const val DPAD_REPEAT_INITIAL_DELAY_MS = 360L
+private const val DPAD_REPEAT_INTERVAL_MS = 95L
 private const val TAP_MAX_DURATION_MS = 280L
 private const val POINTER_BASE_GAIN = TrackpadMotionMath.DEFAULT_POINTER_BASE_GAIN
 private const val SCROLL_BASE_GAIN = 0.08f

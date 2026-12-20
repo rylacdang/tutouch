@@ -2,13 +2,23 @@ package com.tutouch.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.tutouch.app.R
+
+@Suppress("DEPRECATION")
+private val OpticalPlatformStyle = PlatformTextStyle(includeFontPadding = false)
+
+private val OpticalLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both,
+)
 
 @OptIn(ExperimentalTextApi::class)
 val SpaceGroteskFamily = FontFamily(
@@ -64,6 +74,8 @@ val TuTouchTypography = Typography(
         fontSize = 32.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.5).sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     headlineSmall = TextStyle(
         fontFamily = SpaceGroteskFamily,
@@ -71,6 +83,8 @@ val TuTouchTypography = Typography(
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     titleLarge = TextStyle(
         fontFamily = SpaceGroteskFamily,
@@ -78,6 +92,8 @@ val TuTouchTypography = Typography(
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.2).sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     titleMedium = TextStyle(
         fontFamily = SpaceGroteskFamily,
@@ -85,6 +101,8 @@ val TuTouchTypography = Typography(
         fontSize = 16.sp,
         lineHeight = 22.sp,
         letterSpacing = 0.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     titleSmall = TextStyle(
         fontFamily = PlusJakartaFamily,
@@ -92,6 +110,8 @@ val TuTouchTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     bodyLarge = TextStyle(
         fontFamily = PlusJakartaFamily,
@@ -99,6 +119,8 @@ val TuTouchTypography = Typography(
         fontSize = 15.sp,
         lineHeight = 22.sp,
         letterSpacing = 0.1.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     bodyMedium = TextStyle(
         fontFamily = PlusJakartaFamily,
@@ -106,6 +128,8 @@ val TuTouchTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     bodySmall = TextStyle(
         fontFamily = PlusJakartaFamily,
@@ -113,6 +137,8 @@ val TuTouchTypography = Typography(
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.15.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     labelLarge = TextStyle(
         fontFamily = PlusJakartaFamily,
@@ -120,6 +146,8 @@ val TuTouchTypography = Typography(
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.1.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     labelMedium = TextStyle(
         fontFamily = PlusJakartaFamily,
@@ -127,6 +155,8 @@ val TuTouchTypography = Typography(
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.2.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
     labelSmall = TextStyle(
         fontFamily = JetBrainsMonoFamily,
@@ -134,5 +164,7 @@ val TuTouchTypography = Typography(
         fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.2.sp,
+        platformStyle = OpticalPlatformStyle,
+        lineHeightStyle = OpticalLineHeightStyle,
     ),
 )
