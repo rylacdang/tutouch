@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.tutouch.app.bluetooth.BluetoothHidService
 import com.tutouch.app.bluetooth.BondedHost
 import com.tutouch.app.bluetooth.ConnectionState
+import com.tutouch.app.data.AppThemeMode
 import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.data.SettingsRepository
 import com.tutouch.app.data.UserSettings
@@ -308,6 +309,12 @@ class RemoteViewModel(
     fun resetQuickShortcuts() {
         viewModelScope.launch {
             settingsRepository.resetQuickShortcuts()
+        }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            settingsRepository.setThemeMode(mode)
         }
     }
 

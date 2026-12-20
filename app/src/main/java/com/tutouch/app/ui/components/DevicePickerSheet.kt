@@ -251,6 +251,7 @@ fun DevicePickerSheet(
     powerConfirmHost?.let { host ->
         AlertDialog(
             onDismissRequest = { powerConfirmHost = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             icon = {
                 Icon(
                     imageVector = Icons.Rounded.PowerSettingsNew,

@@ -2,8 +2,10 @@ package com.tutouch.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.tutouch.app.data.AppThemeMode
 
 private val TuTouchDarkColorScheme = darkColorScheme(
     primary = SignalVermilion,
@@ -30,6 +32,34 @@ private val TuTouchDarkColorScheme = darkColorScheme(
     error = LedError,
     errorContainer = ErrorContainerWarm,
     onErrorContainer = OnErrorContainerWarm,
+)
+
+private val TuTouchLightColorScheme = lightColorScheme(
+    primary = SignalVermilion,
+    onPrimary = OnVermilion,
+    primaryContainer = VermilionContainerLight,
+    onPrimaryContainer = OnVermilionContainerLight,
+    secondary = WarmBronze,
+    onSecondary = OnWarmBronze,
+    secondaryContainer = SandContainerLight,
+    onSecondaryContainer = OnSandContainerLight,
+    background = CeramicBase,
+    onBackground = ObsidianInk,
+    surface = CeramicBase,
+    onSurface = ObsidianInk,
+    surfaceVariant = CeramicMid,
+    onSurfaceVariant = StoneMutedLight,
+    surfaceContainerLowest = CeramicLowest,
+    surfaceContainerLow = CeramicLow,
+    surfaceContainer = CeramicMid,
+    surfaceContainerHigh = CeramicHigh,
+    surfaceContainerHighest = CeramicHighest,
+    outline = CeramicHairlineStrong,
+    outlineVariant = CeramicHairlineSubtle,
+    error = LedErrorLight,
+    onError = OnVermilion,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight,
 )
 
 private val TuTouchDarkHardwareColors = TuTouchExtendedColors(
@@ -62,6 +92,36 @@ private val TuTouchDarkHardwareColors = TuTouchExtendedColors(
     trackpadDot = HairlineSubtle,
 )
 
+private val TuTouchLightHardwareColors = TuTouchExtendedColors(
+    isLight = true,
+    statusConnected = LedConnectedLight,
+    statusConnecting = LedConnectingLight,
+    statusDisconnected = LedDisconnectedLight,
+    keycapResting = CeramicHigh,
+    keycapPressed = CeramicHighest,
+    keycapSpecularEdge = CeramicRimLight,
+    keycapTop = CeramicKeyTop,
+    keycapBottom = CeramicKeyBottom,
+    keycapPressedTop = CeramicKeyPressedTop,
+    keycapPressedBottom = CeramicKeyPressedBottom,
+    keycapRimLight = CeramicRimLight,
+    keycapShadow = CeramicShadow,
+    recessedWellTop = CeramicWellTop,
+    recessedWellBottom = CeramicWellBottom,
+    vermilionTop = SignalVermilionTop,
+    vermilionBottom = SignalVermilionBottom,
+    vermilionPressedTop = SignalVermilionPressedTop,
+    vermilionPressedBottom = SignalVermilionPressedBottom,
+    vermilionRim = SignalVermilionRim,
+    sandTop = WarmBronzeTop,
+    sandBottom = WarmBronzeBottom,
+    sandPressedTop = WarmBronzePressedTop,
+    sandPressedBottom = WarmBronzePressedBottom,
+    sandRim = WarmBronzeRim,
+    trackpadWell = CeramicLowest,
+    trackpadDot = CeramicTrackpadDot,
+)
+
 object TuTouchTokens {
     val colors: TuTouchExtendedColors
         @Composable
@@ -70,11 +130,16 @@ object TuTouchTokens {
 
 @Composable
 fun TuTouchTheme(
+    themeMode: AppThemeMode = AppThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalTuTouchColors provides TuTouchDarkHardwareColors) {
+    val isLight = themeMode == AppThemeMode.LIGHT
+    val colorScheme = if (isLight) TuTouchLightColorScheme else TuTouchDarkColorScheme
+    val hardwareColors = if (isLight) TuTouchLightHardwareColors else TuTouchDarkHardwareColors
+
+    CompositionLocalProvider(LocalTuTouchColors provides hardwareColors) {
         MaterialTheme(
-            colorScheme = TuTouchDarkColorScheme,
+            colorScheme = colorScheme,
             typography = TuTouchTypography,
             shapes = TuTouchShapes,
             content = content,

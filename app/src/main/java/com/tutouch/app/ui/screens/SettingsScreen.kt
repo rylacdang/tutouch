@@ -7,12 +7,16 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -28,13 +33,14 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -51,12 +57,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tutouch.app.data.AppThemeMode
 import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.QuickShortcut
+import com.tutouch.app.ui.components.SkeuoActionButton
+import com.tutouch.app.ui.components.SkeuoRecessedContainer
+import com.tutouch.app.ui.theme.TuTouchTokens
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,6 +84,7 @@ import java.util.Locale
 fun SettingsScreen(
     settings: UserSettings,
     hasGyroscope: Boolean,
+    onThemeModeChange: (AppThemeMode) -> Unit,
     onTouchpadSensitivityChange: (Float) -> Unit,
     onScrollSensitivityChange: (Float) -> Unit,
     onReverseScrollChange: (Boolean) -> Unit,
@@ -83,6 +104,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val appVersionName = remember(context) { readAppVersionName(context) }
     var editingShortcutSlot by remember { mutableStateOf<Int?>(null) }
 
@@ -125,247 +147,277 @@ fun SettingsScreen(
                 .padding(innerPadding)
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SectionHeading(title = "Pointer & motion")
+            // 1. Appearance card — clean 2-way Obsidian Dark / Ceramic White rocker
+            SettingsHardwareCard(
+                title = "Appearance",
+                subtitle = "Switch between Obsidian Dark for dim TV rooms and Ceramic White.",
+            ) {
+                ThemeModeRocker(
+                    selectedMode = settings.themeMode,
+                    onSelect = { next ->
+                        if (settings.hapticFeedback) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onThemeModeChange(next)
+                    },
+                )
+            }
 
-            SensitivityRow(
-                label = "Touchpad speed",
-                value = settings.touchpadSensitivity,
-                valueRange = 0.5f..4.0f,
-                onValueChange = onTouchpadSensitivityChange,
-            )
-            SensitivityRow(
-                label = "Two-finger scroll speed",
-                value = settings.scrollSensitivity,
-                valueRange = 0.5f..3.0f,
-                onValueChange = onScrollSensitivityChange,
-            )
-            SensitivityRow(
-                label = "Air Mouse (gyro) speed",
-                subtitle = if (hasGyroscope) {
-                    "Physical gyroscope active"
-                } else {
-                    "No physical gyroscope on this phone"
-                },
-                value = settings.gyroSensitivity,
-                valueRange = 0.5f..4.0f,
-                enabled = hasGyroscope,
-                onValueChange = onGyroSensitivityChange,
-            )
-            ToggleRow(
-                title = "Reverse two-finger scroll",
-                subtitle = "Flip scroll direction to match your TV, Windows, or macOS preference.",
-                checked = settings.reverseScroll,
-                onCheckedChange = onReverseScrollChange,
-            )
-            ToggleRow(
-                title = "Horizontal two-finger scroll",
-                subtitle = "Swipe left or right with two fingers to pan wide pages and spreadsheets (Shift + Wheel).",
-                checked = settings.horizontalScroll,
-                onCheckedChange = onHorizontalScrollChange,
-            )
-            ToggleRow(
-                title = "Pointer acceleration",
-                subtitle = "Keep small movements steady while boosting fast swipes across wide screens.",
-                checked = settings.pointerAcceleration,
-                onCheckedChange = onPointerAccelerationChange,
-            )
+            // 2. Pointer & motion card
+            SettingsHardwareCard(title = "Pointer & motion") {
+                SensitivityRow(
+                    label = "Touchpad speed",
+                    value = settings.touchpadSensitivity,
+                    valueRange = 0.5f..4.0f,
+                    onValueChange = onTouchpadSensitivityChange,
+                )
+                CardRowDivider()
+                SensitivityRow(
+                    label = "Two-finger scroll speed",
+                    value = settings.scrollSensitivity,
+                    valueRange = 0.5f..3.0f,
+                    onValueChange = onScrollSensitivityChange,
+                )
+                CardRowDivider()
+                SensitivityRow(
+                    label = "Air Mouse (gyro) speed",
+                    subtitle = if (hasGyroscope) {
+                        "Physical gyroscope active"
+                    } else {
+                        "No physical gyroscope on this phone"
+                    },
+                    value = settings.gyroSensitivity,
+                    valueRange = 0.5f..4.0f,
+                    enabled = hasGyroscope,
+                    onValueChange = onGyroSensitivityChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Reverse two-finger scroll",
+                    subtitle = "Flip scroll direction to match your TV, Windows, or macOS preference.",
+                    checked = settings.reverseScroll,
+                    onCheckedChange = onReverseScrollChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Horizontal two-finger scroll",
+                    subtitle = "Swipe left or right with two fingers to pan wide pages and spreadsheets (Shift + Wheel).",
+                    checked = settings.horizontalScroll,
+                    onCheckedChange = onHorizontalScrollChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Pointer acceleration",
+                    subtitle = "Keep small movements steady while boosting fast swipes across wide screens.",
+                    checked = settings.pointerAcceleration,
+                    onCheckedChange = onPointerAccelerationChange,
+                )
+            }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            SectionHeading(
+            // 3. Default host profile card
+            SettingsHardwareCard(
                 title = "Default host profile",
                 subtitle = "Applied when a paired device has no saved brand override.",
-            )
-
-            HostProfile.entries.forEach { profile ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onDefaultProfileChange(profile) }
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = settings.defaultProfile == profile,
-                        onClick = { onDefaultProfileChange(profile) },
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = profile.displayName,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = profile.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            SectionHeading(title = "Behavior")
-
-            ToggleRow(
-                title = "Auto-reconnect last host",
-                subtitle = "Reconnect automatically when opening TuTouch.",
-                checked = settings.autoReconnect,
-                onCheckedChange = onAutoReconnectChange,
-            )
-            ToggleRow(
-                title = "Use phone volume buttons for TV/PC",
-                subtitle = "Adjust connected host volume with the side buttons. Controls phone audio when disconnected.",
-                checked = settings.hardwareVolumeKeys,
-                onCheckedChange = onHardwareVolumeKeysChange,
-            )
-            ToggleRow(
-                title = "Keep screen awake while connected",
-                subtitle = "Prevents the screen from dimming or locking during active remote sessions.",
-                checked = settings.keepScreenAwake,
-                onCheckedChange = onKeepScreenAwakeChange,
-            )
-            ToggleRow(
-                title = "Notification remote controls",
-                subtitle = "Show Play/Pause and Mute buttons on the active connection notification.",
-                checked = settings.notificationMediaControls,
-                onCheckedChange = onNotificationMediaControlsChange,
-            )
-            ToggleRow(
-                title = "Show Presenter mode on all devices",
-                subtitle = "Always show the Slides clicker tab, not just for Desktop hosts.",
-                checked = settings.showPresenterMode,
-                onCheckedChange = onShowPresenterModeChange,
-            )
-            ToggleRow(
-                title = "Haptic feedback",
-                subtitle = "Tactile pulse on key presses, taps, and clicks.",
-                checked = settings.hapticFeedback,
-                onCheckedChange = onHapticFeedbackChange,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 20.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = "Keyboard shortcuts",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    Text(
-                        text = "Customize the 4 quick shortcut keys in the Keyboard sheet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (settings.quickShortcuts != QuickShortcut.DEFAULT_SLOTS) {
-                    TextButton(onClick = onResetQuickShortcuts) {
-                        Text(text = "Reset")
+                HostProfile.entries.forEachIndexed { index, profile ->
+                    if (index > 0) CardRowDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable { onDefaultProfileChange(profile) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = settings.defaultProfile == profile,
+                            onClick = { onDefaultProfileChange(profile) },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = profile.displayName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = profile.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
 
-            settings.quickShortcuts.take(QuickShortcut.SLOT_COUNT).forEachIndexed { index, shortcut ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 52.dp)
-                        .clickable { editingShortcutSlot = index }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Slot ${index + 1} · ${shortcut.label}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = shortcut.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // 4. Behavior card
+            SettingsHardwareCard(title = "Behavior") {
+                ToggleRow(
+                    title = "Auto-reconnect last host",
+                    subtitle = "Reconnect automatically when opening TuTouch.",
+                    checked = settings.autoReconnect,
+                    onCheckedChange = onAutoReconnectChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Use phone volume buttons for TV/PC",
+                    subtitle = "Adjust connected host volume with the side buttons. Controls phone audio when disconnected.",
+                    checked = settings.hardwareVolumeKeys,
+                    onCheckedChange = onHardwareVolumeKeysChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Keep screen awake while connected",
+                    subtitle = "Prevents the screen from dimming or locking during active remote sessions.",
+                    checked = settings.keepScreenAwake,
+                    onCheckedChange = onKeepScreenAwakeChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Notification remote controls",
+                    subtitle = "Show Play/Pause and Mute buttons on the active connection notification.",
+                    checked = settings.notificationMediaControls,
+                    onCheckedChange = onNotificationMediaControlsChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Show Presenter mode on all devices",
+                    subtitle = "Always show the Slides clicker tab, not just for Desktop hosts.",
+                    checked = settings.showPresenterMode,
+                    onCheckedChange = onShowPresenterModeChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Haptic feedback",
+                    subtitle = "Tactile pulse on key presses, taps, and clicks.",
+                    checked = settings.hapticFeedback,
+                    onCheckedChange = onHapticFeedbackChange,
+                )
+            }
+
+            // 5. Keyboard shortcuts card
+            SettingsHardwareCard(
+                title = "Keyboard shortcuts",
+                subtitle = "Customize the 4 quick shortcut keys in the Keyboard sheet.",
+                headerAction = if (settings.quickShortcuts != QuickShortcut.DEFAULT_SLOTS) {
+                    {
+                        TextButton(onClick = onResetQuickShortcuts) {
+                            Text(text = "Reset")
+                        }
+                    }
+                } else {
+                    null
+                },
+            ) {
+                settings.quickShortcuts.take(QuickShortcut.SLOT_COUNT).forEachIndexed { index, shortcut ->
+                    if (index > 0) CardRowDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable { editingShortcutSlot = index }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Slot ${index + 1} · ${shortcut.label}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = shortcut.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Change shortcut slot ${index + 1}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Change shortcut slot ${index + 1}",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            SectionHeading(
+            // 6. Background reliability card
+            SettingsHardwareCard(
                 title = "Background reliability",
                 subtitle = "On HiOS, MIUI/HyperOS, OneUI, ColorOS, or FunTouchOS, set TuTouch battery usage to Unrestricted so Bluetooth HID stays connected when the screen dims.",
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
-                    onClick = { openBatteryOptimizationSettings(context) },
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BatterySaver,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "Battery")
-                }
+                    SkeuoActionButton(
+                        contentDescriptionText = "Open battery optimization settings",
+                        shape = RoundedCornerShape(999.dp),
+                        onClick = { openBatteryOptimizationSettings(context) },
+                        shadowElevation = 3.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.BatterySaver,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Battery",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
 
-                OutlinedButton(
-                    onClick = {
-                        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bluetooth,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "Bluetooth")
+                    SkeuoActionButton(
+                        contentDescriptionText = "Open Android Bluetooth settings",
+                        shape = RoundedCornerShape(999.dp),
+                        onClick = {
+                            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                        },
+                        shadowElevation = 3.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bluetooth,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Bluetooth",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 18.dp, bottom = 12.dp),
-            ) {
+            // 7. About card
+            SettingsHardwareCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -430,6 +482,7 @@ fun SettingsScreen(
             ?: QuickShortcut.DEFAULT_SLOTS[slotIndex]
         AlertDialog(
             onDismissRequest = { editingShortcutSlot = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             title = {
                 Text(text = "Choose shortcut · Slot ${slotIndex + 1}")
             },
@@ -484,29 +537,193 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SectionHeading(
-    title: String,
+private fun SettingsHardwareCard(
+    title: String? = null,
     subtitle: String? = null,
+    headerAction: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val cardShape = RoundedCornerShape(18.dp)
+    val topColor = if (hw.isLight) hw.keycapTop else MaterialTheme.colorScheme.surfaceContainer
+    val bottomColor = if (hw.isLight) hw.keycapBottom else MaterialTheme.colorScheme.surfaceContainerLow
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 20.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .shadow(
+                elevation = if (hw.isLight) 4.dp else 3.dp,
+                shape = cardShape,
+                ambientColor = hw.keycapShadow,
+                spotColor = hw.keycapShadow,
+                clip = false,
+            )
+            .clip(cardShape)
+            .drawWithCache {
+                val fill = Brush.verticalGradient(colors = listOf(topColor, bottomColor))
+                onDrawBehind { drawRect(brush = fill) }
+            }
+            .border(
+                BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            hw.keycapRimLight.copy(alpha = if (hw.isLight) 0.9f else 0.55f),
+                            outlineVariant,
+                        ),
+                    ),
+                ),
+                shape = cardShape,
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (title != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                headerAction?.invoke()
+            }
+        }
+
+        content()
+    }
+}
+
+@Composable
+private fun ThemeModeRocker(
+    selectedMode: AppThemeMode,
+    onSelect: (AppThemeMode) -> Unit,
+) {
+    SkeuoRecessedContainer(
+        shape = RoundedCornerShape(999.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            ThemeOptionSegment(
+                mode = AppThemeMode.DARK,
+                icon = Icons.Rounded.DarkMode,
+                isSelected = selectedMode == AppThemeMode.DARK,
+                onClick = { onSelect(AppThemeMode.DARK) },
+                modifier = Modifier.weight(1f),
+            )
+            ThemeOptionSegment(
+                mode = AppThemeMode.LIGHT,
+                icon = Icons.Rounded.LightMode,
+                isSelected = selectedMode == AppThemeMode.LIGHT,
+                onClick = { onSelect(AppThemeMode.LIGHT) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
+}
+
+@Composable
+private fun ThemeOptionSegment(
+    mode: AppThemeMode,
+    icon: ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val pillShape = RoundedCornerShape(999.dp)
+    val contentColor = if (isSelected) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val activeModifier = if (isSelected) {
+        Modifier
+            .shadow(
+                elevation = 3.dp,
+                shape = pillShape,
+                ambientColor = hw.keycapShadow,
+                spotColor = hw.keycapShadow,
+                clip = false,
+            )
+            .clip(pillShape)
+            .drawWithCache {
+                val fill = Brush.verticalGradient(colors = listOf(hw.keycapTop, hw.keycapBottom))
+                onDrawBehind { drawRect(brush = fill) }
+            }
+            .border(
+                BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(colors = listOf(hw.keycapRimLight, outlineVariant)),
+                ),
+                shape = pillShape,
+            )
+    } else {
+        Modifier.clip(pillShape)
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .then(activeModifier)
+            .semantics {
+                role = Role.Tab
+                selected = isSelected
+            }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = if (isSelected) MaterialTheme.colorScheme.primary else contentColor,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = mode.label,
+            style = MaterialTheme.typography.titleSmall,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun CardRowDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+    )
 }
 
 @Composable
@@ -521,7 +738,7 @@ private fun SensitivityRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -575,6 +792,7 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
             .clickable { onCheckedChange(!checked) }
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

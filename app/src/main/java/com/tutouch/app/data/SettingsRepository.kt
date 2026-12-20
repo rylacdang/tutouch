@@ -31,6 +31,18 @@ enum class ControllerMode(
     }
 }
 
+enum class AppThemeMode(
+    val id: String,
+    val label: String,
+) {
+    DARK(id = "dark", label = "Dark"),
+    LIGHT(id = "light", label = "White");
+
+    companion object {
+        fun fromId(id: String?): AppThemeMode = entries.firstOrNull { it.id == id } ?: DARK
+    }
+}
+
 data class UserSettings(
     val lastHostAddress: String? = null,
     val lastHostName: String? = null,
@@ -50,6 +62,7 @@ data class UserSettings(
     val notificationMediaControls: Boolean = true,
     val showPresenterMode: Boolean = false,
     val quickShortcuts: List<QuickShortcut> = QuickShortcut.DEFAULT_SLOTS,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
 ) {
     fun resolveProfile(host: BondedHost?): HostProfile {
         if (host == null) return defaultProfile
@@ -126,6 +139,7 @@ class SettingsRepository(
             notificationMediaControls = prefs[KEY_NOTIFICATION_MEDIA_CONTROLS] ?: true,
             showPresenterMode = prefs[KEY_SHOW_PRESENTER_MODE] ?: false,
             quickShortcuts = QuickShortcut.parseSlots(prefs[KEY_QUICK_SHORTCUTS]),
+            themeMode = AppThemeMode.fromId(prefs[KEY_THEME_MODE]),
         )
     }
 
@@ -243,6 +257,12 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        dataStore.edit { prefs ->
+            prefs[KEY_THEME_MODE] = mode.id
+        }
+    }
+
     companion object {
         private const val HOST_PROFILE_PREFIX = "host_profile_"
         private const val HOST_MODE_PREFIX = "host_mode_"
@@ -262,5 +282,6 @@ class SettingsRepository(
         private val KEY_NOTIFICATION_MEDIA_CONTROLS = booleanPreferencesKey("notification_media_controls")
         private val KEY_SHOW_PRESENTER_MODE = booleanPreferencesKey("show_presenter_mode")
         private val KEY_QUICK_SHORTCUTS = stringPreferencesKey("quick_shortcuts")
+        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
     }
 }

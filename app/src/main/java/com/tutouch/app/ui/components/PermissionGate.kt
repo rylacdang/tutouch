@@ -11,7 +11,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,14 +24,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,14 +42,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.tutouch.app.ui.theme.TuTouchTokens
 
 object BluetoothPermissions {
     fun requiredRuntimePermissions(): Array<String> =
@@ -215,6 +220,9 @@ private fun GateDiagnosticScreen(
     secondaryLabel: String?,
     onSecondaryClick: (() -> Unit)?,
 ) {
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -225,15 +233,32 @@ private fun GateDiagnosticScreen(
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(72.dp)
+                .shadow(
+                    elevation = 6.dp,
+                    shape = CircleShape,
+                    ambientColor = hw.keycapShadow,
+                    spotColor = hw.keycapShadow,
+                    clip = false,
+                )
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .drawWithCache {
+                    val fill = Brush.verticalGradient(colors = listOf(hw.keycapTop, hw.keycapBottom))
+                    onDrawBehind { drawRect(brush = fill) }
+                }
+                .border(
+                    BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(colors = listOf(hw.keycapRimLight, outlineVariant)),
+                    ),
+                    shape = CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(30.dp),
+                modifier = Modifier.size(32.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -258,25 +283,44 @@ private fun GateDiagnosticScreen(
 
         if (primaryLabel != null && onPrimaryClick != null) {
             Spacer(modifier = Modifier.height(28.dp))
-            Button(
+            SkeuoActionButton(
+                contentDescriptionText = primaryLabel,
+                shape = RoundedCornerShape(999.dp),
+                topColor = hw.vermilionTop,
+                bottomColor = hw.vermilionBottom,
+                rimColor = hw.vermilionRim,
+                borderBottomColor = hw.vermilionBottom,
+                shadowElevation = 6.dp,
                 onClick = onPrimaryClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(50.dp),
             ) {
-                Text(text = primaryLabel)
+                Text(
+                    text = primaryLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
             }
         }
 
         if (secondaryLabel != null && onSecondaryClick != null) {
             Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(
+            SkeuoActionButton(
+                contentDescriptionText = secondaryLabel,
+                shape = RoundedCornerShape(999.dp),
+                shadowElevation = 3.dp,
                 onClick = onSecondaryClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
-                Text(text = secondaryLabel)
+                Text(
+                    text = secondaryLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }

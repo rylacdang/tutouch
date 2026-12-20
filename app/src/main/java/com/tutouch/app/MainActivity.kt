@@ -23,8 +23,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,7 +35,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tutouch.app.bluetooth.ConnectionState
+import com.tutouch.app.data.AppThemeMode
 import com.tutouch.app.hid.RemoteAction
+import com.tutouch.app.ui.RemoteUiState
 import com.tutouch.app.ui.RemoteViewModel
 import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
@@ -50,17 +54,47 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-        )
+        applySystemBarTheme(isLight = false)
         setContent {
-            TuTouchTheme {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val themeMode = uiState.settings.themeMode
+            val isLight = themeMode == AppThemeMode.LIGHT
+            val lastAppliedLight = remember { mutableStateOf<Boolean?>(null) }
+
+            SideEffect {
+                if (lastAppliedLight.value != isLight) {
+                    lastAppliedLight.value = isLight
+                    applySystemBarTheme(isLight)
+                }
+            }
+
+            TuTouchTheme(themeMode = themeMode) {
                 TuTouchAppShell(
+                    uiState = uiState,
                     viewModel = viewModel,
                     onKeepScreenAwakeChange = ::setKeepScreenAwake,
                 )
             }
+        }
+    }
+
+    private fun applySystemBarTheme(isLight: Boolean) {
+        if (isLight) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(
+                    AndroidColor.TRANSPARENT,
+                    AndroidColor.TRANSPARENT,
+                ),
+                navigationBarStyle = SystemBarStyle.light(
+                    AndroidColor.TRANSPARENT,
+                    AndroidColor.TRANSPARENT,
+                ),
+            )
+        } else {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            )
         }
     }
 
@@ -125,10 +159,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun TuTouchAppShell(
+    uiState: RemoteUiState,
     viewModel: RemoteViewModel,
     onKeepScreenAwakeChange: (Boolean) -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var isKeyboardOpen by rememberSaveable { mutableStateOf(false) }
@@ -183,6 +217,7 @@ private fun TuTouchAppShell(
                     SettingsScreen(
                         settings = uiState.settings,
                         hasGyroscope = uiState.hasGyroscope,
+                        onThemeModeChange = viewModel::setThemeMode,
                         onTouchpadSensitivityChange = viewModel::setTouchpadSensitivity,
                         onScrollSensitivityChange = viewModel::setScrollSensitivity,
                         onReverseScrollChange = viewModel::setReverseScroll,
