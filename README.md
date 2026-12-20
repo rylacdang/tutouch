@@ -25,10 +25,11 @@ Using Android's native `BluetoothHidDevice` peripheral profile, your Smart TV, W
 ## Features
 
 ### Unified Controller Stage
-- **Single-Screen Layout:** Flip the center stage in place between **D-Pad**, **Touchpad / Air Mouse**, and **Slides** while **Keyboard**, **Back**, **Home**, **Source**, **Search**, **Mute**, **Vol ±**, and **Media Playback** stay in thumb reach.
-- **Multi-Touch Trackpad & Gyroscope Air Mouse:** Single-finger pointer tracking with optional velocity acceleration, tap-to-click, two-finger right-click, two-finger vertical & horizontal scroll (`Shift + Wheel`, with reverse-scroll option), pinch-to-zoom (`Ctrl + Scroll`), Drag Lock, physical **Left / Aim / Right** paddles, and low-pass filtered gyroscope aiming *(automatically disabled on phones without a physical gyroscope)*.
-- **Presenter Mode (`Slides`):** Presentation clicker with oversized **Next** / **Previous Slide** triggers, **Start (`F5`)**, **Black Screen (`B`)**, **End (`Esc`)**, and **Hold-to-Aim** laser pointer + Click — shown automatically for Desktop hosts (or toggleable for all devices in Settings).
-- **Per-Host Mode Memory:** Defaults TVs to **D-Pad** and computers to **Touchpad**, while remembering your last used mode per Bluetooth MAC address.
+- **Physical Remote Ergonomics (Zero Bottom Navbar):** Flip the top hardware switch cleanly between **Remote**, **Touchpad**, and **Slides** — **Remote** mirrors a real living-room TV remote with 4 circular top keys (`Power`, `Source`, `Home`, `Menu`), a sculpted circular D-Pad + Vermilion `OK`, vertical **VOL** & **MEDIA** rockers, centered `Mute / Back / Search`, and a clear **Keyboard & Numpad** trigger pill.
+- **Giant Full-Height Trackpad & Gyroscope Air Mouse:** Reclaims ~70% of the screen as a recessed micro-dot glass touchpad with touch-isolated floating **Air Mouse** and **Drag Lock** chips, optional pointer acceleration, tap-to-click, two-finger right-click, vertical & horizontal scroll (`Shift + Wheel`, with reverse-scroll option), pinch-to-zoom (`Ctrl + Scroll`), physical **Left / Aim / Right** paddles, and low-pass filtered gyroscope aiming *(automatically disabled on phones without a physical gyroscope)*.
+- **Obsidian Dark & Ceramic White Themes:** Tactile skeuomorphic hardware styling with a 1-tap **Dark | White** appearance toggle at the top of Settings — tuned for dim living rooms and bright daylight alike.
+- **Presenter Mode (`Slides`):** Full-height presentation clicker with oversized **Next** / **Previous Slide** triggers, **Start (`F5`)**, **Black Screen (`B`)**, **End (`Esc`)**, and **Hold-to-Aim** laser pointer + Click — shown automatically for Desktop hosts (or toggleable for all devices in Settings).
+- **Per-Host Mode Memory:** Defaults TVs to **Remote** and computers to **Touchpad**, while remembering your last used mode per Bluetooth MAC address.
 
 ### Wireless Keyboard, Voice & Numpad
 - **Live & Batch Input:** Type live keystrokes directly to the host, or compose longer passwords and text in **Batch** mode and send them at once.

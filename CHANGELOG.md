@@ -4,6 +4,22 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
+## [Unreleased]
+
+Major **v2.0.0** visual & ergonomic redesign (`versionCode = 5`) — tactile hardware skeuomorphism, sculpted physical TV remote layout, full-height giant micro-dot Touchpad, Obsidian Dark & Ceramic White theme switcher, and grouped hardware Settings cards (zero bottom navigation bar).
+
+### Added
+- **Tactile Hardware Skeuomorphism:** Sculpted top-lit keycap bevels, subtle specular rim highlights, recessed dishes/troughs, realistic drop shadows, and press-in depth feedback across `Remote`, `Touchpad`, `Slides`, `Keyboard`, `ConnectionBanner`, and `PermissionGate`.
+- **Physical TV Remote Layout (`Remote`):** Replaced the v1 three-row permanent deck with authentic living-room remote ergonomics — 4 circular labeled top keys (**Power** with confirmation guard, **Source**, Burnished Sand **Home**, **Menu**), sculpted circular D-Pad wheel with raised Signal Vermilion **OK** dome, tall vertical **VOL + / −** and **MEDIA** (`Next` / Vermilion `Play/Pause` / `Prev`) pill rockers flanking centered **Mute**, **Back**, and **Search** keys, and one prominent bottom **Keyboard & Numpad** sheet trigger.
+- **Ceramic White (Light) Theme & Settings Toggle:** Added a clean 2-way **Dark | White** appearance rocker at the top of Settings switching between **Obsidian Dark** (default) and high-contrast **Ceramic White** skeuomorphic hardware styling with reactive edge-to-edge system bar icon contrast.
+
+### Changed
+- **Giant Full-Height Touchpad (~70% Screen Height):** Reclaimed the lower remote deck space in **Touchpad** mode so the recessed micro-dot glass trackpad expands to fill most of the screen, tucking **Air Mouse** and **Drag Lock** into touch-isolated floating chips inside the top edge above `Left / Aim / Right` paddles and a slim `Back · Keyboard · Home` bar.
+- **Settings, Header & Keyboard Sheet Polish:** Rebuilt **Settings** into grouped beveled hardware cards, streamlined the top **ConnectionBanner** with a glowing status LED pill, added classic `ABC–WXYZ` sublabels and a Signal Vermilion **Enter** key to the big-button **Numpad**, and expanded **Slides** cleanly without TV buttons underneath.
+- **Compact-Screen Responsiveness:** Added adaptive layout sizing for shorter screens (`< 740dp`) so the circular D-Pad, vertical rockers, and lower keys fit cleanly without clipping or overlap.
+
+---
+
 ## [1.3.0] — 2026-12-19
 
 Presenter & productivity update (`versionCode = 4`) — Samsung Tizen TV media playback fixes, Slides Presenter Mode, customizable Keyboard shortcuts, two-finger horizontal scrolling, a dark hardware Home Screen widget, and easier 1-tap Bluetooth visibility for PC & TV pairing.
