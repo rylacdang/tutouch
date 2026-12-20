@@ -69,6 +69,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -1681,67 +1683,71 @@ private fun TrackpadStage(
     // Read strictly inside drawWithCache -> onDrawBehind so 120Hz finger motion causes 0 recompositions
     val touchOffsetState = remember { mutableStateOf(Offset.Unspecified) }
 
-    val wellColor = TuTouchTokens.colors.trackpadWell
-    val reticleColor = TuTouchTokens.colors.trackpadDot
+    val hw = TuTouchTokens.colors
+    val dotColor = hw.trackpadDot
     val touchGlowTint = MaterialTheme.colorScheme.primary
     val borderColor = when {
         isAirMouseActive -> MaterialTheme.colorScheme.primary
         isDragLocked -> MaterialTheme.colorScheme.secondary
         else -> MaterialTheme.colorScheme.outlineVariant
     }
+    val wellShape = MaterialTheme.shapes.large
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TrackpadOptionPill(
-                label = if (isDragLocked) "Drag Lock: On" else "Drag Lock",
-                icon = if (isDragLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                active = isDragLocked,
-                enabled = true,
-                useSecondaryAccent = true,
-                onClick = onToggleDragLock,
-                modifier = Modifier.weight(1f),
-            )
-            TrackpadOptionPill(
-                label = when {
-                    !hasGyroscope -> "Air Mouse (No Gyro)"
-                    isAirMouseActive -> "Air Mouse: On"
-                    else -> "Air Mouse"
-                },
-                icon = Icons.Rounded.ScreenRotation,
-                active = isAirMouseActive,
-                enabled = hasGyroscope,
-                useSecondaryAccent = false,
-                onClick = onToggleAirMouse,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // Recessed matte trackpad well (now expanded without the 3-row remote deck)
-        Surface(
+        // Giant full-height recessed skeuomorphic glass trackpad (~70% of controller height)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            shape = MaterialTheme.shapes.large,
-            color = wellColor,
-            border = BorderStroke(if (isAirMouseActive || isDragLocked) 1.5.dp else 1.dp, borderColor),
+                .weight(1f)
+                .clip(wellShape)
+                .border(
+                    BorderStroke(
+                        width = if (isAirMouseActive || isDragLocked) 1.5.dp else 1.dp,
+                        brush = if (isAirMouseActive || isDragLocked) {
+                            Brush.verticalGradient(colors = listOf(borderColor, borderColor.copy(alpha = 0.7f)))
+                        } else {
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    borderColor,
+                                    hw.keycapRimLight.copy(alpha = if (hw.isLight) 0.7f else 0.35f),
+                                ),
+                            )
+                        },
+                    ),
+                    shape = wellShape,
+                ),
         ) {
+            // Layer 1 (bottom sibling): Dedicated touch-capture glass + cached micro-dot grid & glow
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithCache {
-                        val inset = 18.dp.toPx()
-                        val cornerLen = 10.dp.toPx()
-                        val strokePx = 1.2.dp.toPx()
-                        val glowRadius = 56.dp.toPx()
+                        val wellBrush = Brush.verticalGradient(
+                            colors = listOf(hw.recessedWellTop, hw.recessedWellBottom),
+                        )
+                        val dotStepPx = 16.dp.toPx()
+                        val dotInsetPx = 14.dp.toPx()
+                        val dotStrokePx = 1.6.dp.toPx()
+                        val maxX = size.width - dotInsetPx
+                        val maxY = size.height - dotInsetPx
+                        val dotPoints = buildList {
+                            var y = dotInsetPx
+                            while (y <= maxY) {
+                                var x = dotInsetPx
+                                while (x <= maxX) {
+                                    add(Offset(x, y))
+                                    x += dotStepPx
+                                }
+                                y += dotStepPx
+                            }
+                        }
+                        val glowRadius = 60.dp.toPx()
                         val glowBrush = Brush.radialGradient(
                             colors = listOf(
-                                touchGlowTint.copy(alpha = 0.24f),
+                                touchGlowTint.copy(alpha = if (hw.isLight) 0.20f else 0.26f),
                                 Color.Transparent,
                             ),
                             center = Offset.Zero,
@@ -1749,17 +1755,16 @@ private fun TrackpadStage(
                         )
 
                         onDrawBehind {
-                            drawLine(reticleColor, Offset(inset, inset), Offset(inset + cornerLen, inset), strokePx)
-                            drawLine(reticleColor, Offset(inset, inset), Offset(inset, inset + cornerLen), strokePx)
-
-                            drawLine(reticleColor, Offset(size.width - inset, inset), Offset(size.width - inset - cornerLen, inset), strokePx)
-                            drawLine(reticleColor, Offset(size.width - inset, inset), Offset(size.width - inset, inset + cornerLen), strokePx)
-
-                            drawLine(reticleColor, Offset(inset, size.height - inset), Offset(inset + cornerLen, size.height - inset), strokePx)
-                            drawLine(reticleColor, Offset(inset, size.height - inset), Offset(inset, size.height - inset - cornerLen), strokePx)
-
-                            drawLine(reticleColor, Offset(size.width - inset, size.height - inset), Offset(size.width - inset - cornerLen, size.height - inset), strokePx)
-                            drawLine(reticleColor, Offset(size.width - inset, size.height - inset), Offset(size.width - inset, size.height - inset - cornerLen), strokePx)
+                            drawRect(brush = wellBrush)
+                            if (dotPoints.isNotEmpty()) {
+                                drawPoints(
+                                    points = dotPoints,
+                                    pointMode = PointMode.Points,
+                                    color = dotColor,
+                                    strokeWidth = dotStrokePx,
+                                    cap = StrokeCap.Round,
+                                )
+                            }
 
                             val pos = touchOffsetState.value
                             if (pos != Offset.Unspecified) {
@@ -1775,7 +1780,8 @@ private fun TrackpadStage(
                     }
                     .pointerInput(tapSlopPx, densityScale) {
                         awaitEachGesture {
-                            val firstDown = awaitFirstDown(requireUnconsumed = false)
+                            // requireUnconsumed = true guarantees taps on floating overlay chips never leak here
+                            val firstDown = awaitFirstDown(requireUnconsumed = true)
                             firstDown.consume()
                             touchOffsetState.value = firstDown.position
 
@@ -1920,27 +1926,58 @@ private fun TrackpadStage(
                             }
                         }
                     },
+            )
+
+            // Layer 2 (top sibling): Compact floating Air Mouse & Drag Lock chips inside top edge
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val hintText = when {
-                    isAirMouseActive -> "Air Mouse live — move phone to aim"
-                    isDragLocked -> "Drag lock active — left click held"
-                    else -> "Slide to move · 2 fingers to scroll or pinch to zoom"
-                }
-                Text(
-                    text = hintText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when {
-                        isAirMouseActive -> MaterialTheme.colorScheme.primary
-                        isDragLocked -> MaterialTheme.colorScheme.secondary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                TrackpadFloatingChip(
+                    label = when {
+                        !hasGyroscope -> "No Gyro"
+                        isAirMouseActive -> "Air Mouse · On"
+                        else -> "Air Mouse"
                     },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    icon = Icons.Rounded.ScreenRotation,
+                    active = isAirMouseActive,
+                    enabled = hasGyroscope,
+                    useSecondaryAccent = false,
+                    onClick = onToggleAirMouse,
+                )
+                TrackpadFloatingChip(
+                    label = if (isDragLocked) "Drag Lock · On" else "Drag Lock",
+                    icon = if (isDragLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                    active = isDragLocked,
+                    enabled = true,
+                    useSecondaryAccent = true,
+                    onClick = onToggleDragLock,
                 )
             }
+
+            // Quiet bottom gesture caption inside the glass
+            val hintText = when {
+                isAirMouseActive -> "Air Mouse live · tilt phone to aim"
+                isDragLocked -> "Drag lock active · left click held"
+                else -> "2-finger scroll · pinch zoom"
+            }
+            Text(
+                text = hintText,
+                style = MaterialTheme.typography.bodySmall,
+                color = when {
+                    isAirMouseActive -> MaterialTheme.colorScheme.primary
+                    isDragLocked -> MaterialTheme.colorScheme.secondary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         // Tactile mouse paddle bar (Left | Hold Aim or Mid | Right)
@@ -2071,7 +2108,7 @@ private fun TrackpadStage(
 }
 
 @Composable
-private fun TrackpadOptionPill(
+private fun TrackpadFloatingChip(
     label: String,
     icon: ImageVector,
     active: Boolean,
@@ -2080,17 +2117,25 @@ private fun TrackpadOptionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = when {
+    val hw = TuTouchTokens.colors
+    val pillShape = RoundedCornerShape(999.dp)
+    val topColor = when {
         !enabled -> MaterialTheme.colorScheme.surfaceContainerLow
         active && useSecondaryAccent -> MaterialTheme.colorScheme.secondaryContainer
         active -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> hw.keycapTop
+    }
+    val bottomColor = when {
+        !enabled -> MaterialTheme.colorScheme.surfaceContainerLow
+        active && useSecondaryAccent -> MaterialTheme.colorScheme.secondaryContainer
+        active -> MaterialTheme.colorScheme.primaryContainer
+        else -> hw.keycapBottom
     }
     val borderColor = when {
-        !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         active && useSecondaryAccent -> MaterialTheme.colorScheme.secondary
         active -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.outlineVariant
+        else -> MaterialTheme.colorScheme.secondary.copy(alpha = if (useSecondaryAccent) 0.35f else 0.55f)
     }
     val contentColor = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
@@ -2099,47 +2144,57 @@ private fun TrackpadOptionPill(
         else -> MaterialTheme.colorScheme.onSurface
     }
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+    Row(
         modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(40.dp)
+            .then(
+                if (enabled) {
+                    Modifier.shadow(
+                        elevation = 4.dp,
+                        shape = pillShape,
+                        ambientColor = hw.keycapShadow,
+                        spotColor = hw.keycapShadow,
+                        clip = false,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clip(pillShape)
+            .drawWithCache {
+                val fill = Brush.verticalGradient(colors = listOf(topColor, bottomColor))
+                onDrawBehind { drawRect(brush = fill) }
+            }
+            .border(BorderStroke(1.dp, borderColor), shape = pillShape)
             .semantics {
                 role = Role.Switch
                 selected = active
                 contentDescription = label
             }
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(17.dp),
-                tint = when {
-                    !enabled -> contentColor
-                    active && useSecondaryAccent -> MaterialTheme.colorScheme.secondary
-                    active -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.secondary
-                },
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = when {
+                !enabled -> contentColor
+                active && useSecondaryAccent -> MaterialTheme.colorScheme.secondary
+                active -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.secondary
+            },
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
