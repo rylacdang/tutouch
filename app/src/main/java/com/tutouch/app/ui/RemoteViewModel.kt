@@ -21,6 +21,7 @@ import com.tutouch.app.hid.KeyCodeMapper
 import com.tutouch.app.hid.QuickShortcut
 import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.sensor.GyroAirMouseEngine
+import com.tutouch.app.widget.TuTouchWidgetProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -315,6 +316,7 @@ class RemoteViewModel(
     fun setThemeMode(mode: AppThemeMode) {
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
+            TuTouchWidgetProvider.requestWidgetUpdate(getApplication())
         }
     }
 

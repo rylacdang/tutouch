@@ -62,11 +62,12 @@ class BluetoothHidService : Service() {
                 val controlsChanged =
                     latestSettings.notificationMediaControls != settings.notificationMediaControls
                 val lastHostChanged = latestSettings.lastHostName != settings.lastHostName
+                val themeChanged = latestSettings.themeMode != settings.themeMode
                 latestSettings = settings
                 if (isForegroundStarted && controlsChanged) {
                     updateNotification(hidManager.connectionState.value)
                 }
-                if (lastHostChanged) {
+                if (lastHostChanged || themeChanged) {
                     TuTouchWidgetProvider.requestWidgetUpdate(applicationContext)
                 }
             }
@@ -95,19 +96,18 @@ class BluetoothHidService : Service() {
                 dispatchNotificationAction(action)
             }
 
+            ACTION_REMOTE_ACTION -> {
+                val actionName = intent.getStringExtra(EXTRA_REMOTE_ACTION)
+                dispatchRemoteAction(actionName)
+            }
+
+            ACTION_CONNECT_HOST -> {
+                val requestedAddress = intent.getStringExtra(EXTRA_HOST_ADDRESS)
+                connectToTargetOrLastHost(requestedAddress)
+            }
+
             ACTION_CONNECT_LAST -> {
-                ensureForeground()
-                hidManager.start()
-                serviceScope.launch {
-                    val settings = runCatching {
-                        settingsRepository.settingsFlow.first()
-                    }.getOrDefault(latestSettings)
-                    latestSettings = settings
-                    val address = settings.lastHostAddress
-                    if (!address.isNullOrBlank()) {
-                        hidManager.connect(address)
-                    }
-                }
+                connectToTargetOrLastHost(null)
             }
 
             ACTION_DISCONNECT -> {
@@ -317,10 +317,36 @@ class BluetoothHidService : Service() {
         return builder.build()
     }
 
+    private fun connectToTargetOrLastHost(requestedAddress: String?) {
+        ensureForeground()
+        hidManager.start()
+        serviceScope.launch {
+            val settings = runCatching {
+                settingsRepository.settingsFlow.first()
+            }.getOrDefault(latestSettings)
+            latestSettings = settings
+            val address = requestedAddress?.takeIf { it.isNotBlank() } ?: settings.lastHostAddress
+            if (!address.isNullOrBlank()) {
+                hidManager.connect(address)
+            }
+        }
+    }
+
     private fun dispatchNotificationAction(action: String) {
         val connected = hidManager.connectionState.value as? ConnectionState.Connected ?: return
         val profile = latestSettings.resolveProfile(connected.host)
         val command = resolveNotificationActionCommand(action, profile) ?: return
+        dispatchSingleCommand(command)
+    }
+
+    private fun dispatchRemoteAction(actionName: String?) {
+        val connected = hidManager.connectionState.value as? ConnectionState.Connected ?: return
+        val profile = latestSettings.resolveProfile(connected.host)
+        val command = resolveRemoteActionCommand(actionName, profile) ?: return
+        dispatchSingleCommand(command)
+    }
+
+    private fun dispatchSingleCommand(command: HidCommand) {
         serviceScope.launch {
             hidManager.sendHidCommandDown(command)
             delay(NOTIFICATION_KEY_HOLD_MS)
@@ -349,6 +375,10 @@ class BluetoothHidService : Service() {
         const val ACTION_VOLUME_DOWN = "com.tutouch.app.action.VOLUME_DOWN"
         const val ACTION_VOLUME_UP = "com.tutouch.app.action.VOLUME_UP"
         const val ACTION_CONNECT_LAST = "com.tutouch.app.action.CONNECT_LAST"
+        const val ACTION_CONNECT_HOST = "com.tutouch.app.action.CONNECT_HOST"
+        const val ACTION_REMOTE_ACTION = "com.tutouch.app.action.REMOTE_ACTION"
+        const val EXTRA_REMOTE_ACTION = "com.tutouch.app.extra.REMOTE_ACTION"
+        const val EXTRA_HOST_ADDRESS = "com.tutouch.app.extra.HOST_ADDRESS"
 
         private val _liveConnectionState =
             MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -365,11 +395,36 @@ class BluetoothHidService : Service() {
             else -> null
         }
 
+        fun resolveRemoteActionCommand(
+            actionName: String?,
+            profile: HostProfile,
+        ): HidCommand? {
+            if (actionName.isNullOrBlank()) return null
+            val remoteAction = RemoteAction.entries.firstOrNull { it.name == actionName } ?: return null
+            return profile.mapAction(remoteAction)
+        }
+
         fun startIntent(context: Context): Intent =
             Intent(context, BluetoothHidService::class.java)
 
         fun connectLastIntent(context: Context): Intent =
             Intent(context, BluetoothHidService::class.java).setAction(ACTION_CONNECT_LAST)
+
+        fun connectHostIntent(context: Context, address: String?): Intent =
+            Intent(context, BluetoothHidService::class.java).apply {
+                if (address.isNullOrBlank()) {
+                    action = ACTION_CONNECT_LAST
+                } else {
+                    action = ACTION_CONNECT_HOST
+                    putExtra(EXTRA_HOST_ADDRESS, address)
+                }
+            }
+
+        fun remoteActionIntent(context: Context, remoteAction: RemoteAction): Intent =
+            Intent(context, BluetoothHidService::class.java).apply {
+                action = ACTION_REMOTE_ACTION
+                putExtra(EXTRA_REMOTE_ACTION, remoteAction.name)
+            }
 
         fun disconnectIntent(context: Context): Intent =
             Intent(context, BluetoothHidService::class.java).setAction(ACTION_DISCONNECT)
