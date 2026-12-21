@@ -39,7 +39,7 @@ Using Android's native `BluetoothHidDevice` peripheral profile, your Smart TV, W
 
 ### Always-Reachable Controls
 - **Hardware Volume Buttons:** Adjust TV or PC volume eyes-free using your phone's physical Volume + / − keys while connected (automatically reverting to phone volume when disconnected or toggled off).
-- **Home Screen Quick Remote Widget:** Resizable 4×2 dark hardware widget with live connection status LED, host name, 1-tap **Connect / Disconnect**, pill **Volume Rocker**, **Mute**, and **Play/Pause**.
+- **Widget 2.0 (Responsive & Customizable Home-Screen Remotes):** Resize freely between a compact **4×1** control bar, a **4×2** volume & media deck, and a full **4×4 Mini Couch Remote** with a circular D-Pad (`↑ ↓ ← →` + `OK`), vertical volume rocker, `Back`, and `Home` — complete with **Match App / Dark / White / Glass Dark / Glass Light** skeuomorphic styles, per-widget TV/PC host pinning, customizable quick buttons, and a live-preview customizer.
 - **Notification Controls & Quick Settings Tile:** Control **Play/Pause**, **Mute**, and **Disconnect** from the notification shade, or connect/disconnect in one tap from Android Quick Settings.
 - **Session Reliability:** Runs in a `connectedDevice` Foreground Service with optional auto-reconnect, keep-screen-awake while connected, and a confirmation-guarded **Power / Sleep** control.
 

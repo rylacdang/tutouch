@@ -4,6 +4,18 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
+## [Unreleased]
+
+**Widget 2.0** update (`versionCode = 6`) — truly responsive multi-size skeuomorphic home-screen widgets (`4×1` bar, `4×2` quick remote, `4×4` Mini Couch D-Pad remote), Obsidian Dark / Ceramic White / Translucent Glass styles, and a per-widget live-preview customizer with host pinning and custom quick actions.
+
+### Added
+- **True Responsive Multi-Size Widget Layouts (`4×1`, `4×2`, `4×4`):** Resizing the TuTouch widget now swaps layouts live across three purpose-built tiers instead of stretching empty space — a compact `4×1` hardware bar (status LED, host name, Connect/Disconnect chip, customizable quick actions), a `4×2` quick remote (sculpted Volume Rocker, customizable button, and Prev / Play-Pause / Next media deck), and an expanded `4×4` **Mini Couch Remote** with a circular D-Pad (`↑ ↓ ← →` + Signal Vermilion `OK`), vertical `VOL ±` rocker, `Back`, `Home`, and customizable quick keys.
+- **Skeuomorphic Widget Styles (`Match App` · `Dark` · `White` · `Glass Dark` · `Glass Light`):** Replaced flat widget cards with layered bevel and press-state hardware drawables matching v2's Obsidian Dark and Ceramic White finishes, plus wallpaper-friendly frosted Glass Dark and Glass Light styles; `Match App` refreshes widgets immediately whenever you switch themes in Settings.
+- **Per-Widget Customizer & Reconfiguration (`Customize Widget`):** Placing or long-press reconfiguring any widget opens a live-preview customizer (`4×1 / 4×2 / 4×4` preview toggle) where each widget can independently pick its finish, follow your last connected device or pin a specific paired TV/PC, and choose its secondary and primary quick-action buttons (`Mute`, `Play/Pause`, `Back`, `Home`, `Source`, `Search`).
+- **Generalized Service Action & Pinned-Host Dispatch:** Expanded `BluetoothHidService` with `ACTION_REMOTE_ACTION` (routing any `HostProfile`-aware `RemoteAction`, including Samsung Tizen overrides, from home-screen widgets) and `ACTION_CONNECT_HOST` for direct pinned-device connections.
+
+---
+
 ## [2.0.0] — 2026-12-20
 
 Major **v2.0.0** visual & ergonomic redesign (`versionCode = 5`) — tactile hardware skeuomorphism, sculpted physical TV remote layout, full-height giant micro-dot Touchpad, Obsidian Dark & Ceramic White theme switcher, and grouped hardware Settings cards (zero bottom navigation bar).
