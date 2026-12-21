@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.tutouch.app.MainActivity
@@ -18,6 +20,7 @@ import com.tutouch.app.bluetooth.BluetoothHidService
 import com.tutouch.app.bluetooth.ConnectionState
 import com.tutouch.app.data.SettingsRepository
 import com.tutouch.app.data.UserSettings
+import com.tutouch.app.hid.RemoteAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,8 +28,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Compact home-screen couch widget exposing live connection status and 1-tap
- * Connect/Disconnect, Volume, Mute, and Play/Pause actions routed through BluetoothHidService.
+ * Resizable home-screen couch widget adapting cleanly across:
+ * - Compact (4x1): Status + Host + Connect + Mute + Play/Pause
+ * - Standard (4x2): Header + Horizontal VOL Rocker + Mute + Prev / Play-Pause / Next
+ * - Expanded (4x4): Mini Couch Remote with circular D-Pad + OK, vertical VOL Rocker, Back, Home, Mute, Play/Pause
  */
 class TuTouchWidgetProvider : AppWidgetProvider() {
 
@@ -39,16 +44,38 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
         val appContext = context.applicationContext
         widgetScope.launch {
             try {
-                val settings = runCatching {
-                    SettingsRepository(appContext).settingsFlow.first()
-                }.getOrDefault(UserSettings())
+                val settings = readSettingsSafe(appContext)
                 val state = BluetoothHidService.liveConnectionState.value
                 appWidgetIds.forEach { widgetId ->
-                    appWidgetManager.updateAppWidget(
-                        widgetId,
-                        buildRemoteViews(appContext, state, settings),
-                    )
+                    updateSingleWidget(appContext, appWidgetManager, widgetId, state, settings)
                 }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        widgetScope.launch {
+            try {
+                val settings = readSettingsSafe(appContext)
+                val state = BluetoothHidService.liveConnectionState.value
+                updateSingleWidget(
+                    context = appContext,
+                    manager = appWidgetManager,
+                    widgetId = appWidgetId,
+                    state = state,
+                    settings = settings,
+                    optionsOverride = newOptions,
+                )
             } finally {
                 pendingResult.finish()
             }
@@ -57,13 +84,14 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_TOGGLE_CONNECT) {
-            handleToggleConnect(context.applicationContext)
+            val targetHostAddress = intent.getStringExtra(BluetoothHidService.EXTRA_HOST_ADDRESS)
+            handleToggleConnect(context.applicationContext, targetHostAddress)
             return
         }
         super.onReceive(context, intent)
     }
 
-    private fun handleToggleConnect(appContext: Context) {
+    private fun handleToggleConnect(appContext: Context, targetHostAddress: String?) {
         val currentState = BluetoothHidService.liveConnectionState.value
         if (currentState is ConnectionState.Connected || currentState is ConnectionState.Connecting) {
             runCatching {
@@ -75,18 +103,17 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         widgetScope.launch {
             try {
-                val settings = runCatching {
-                    SettingsRepository(appContext).settingsFlow.first()
-                }.getOrDefault(UserSettings())
+                val settings = readSettingsSafe(appContext)
+                val resolvedAddress = targetHostAddress?.takeIf { it.isNotBlank() } ?: settings.lastHostAddress
                 val canQuickConnect = hasBluetoothConnectPermission(appContext) &&
                     isBluetoothEnabled(appContext) &&
-                    !settings.lastHostAddress.isNullOrBlank()
+                    !resolvedAddress.isNullOrBlank()
 
                 if (canQuickConnect) {
                     runCatching {
                         ContextCompat.startForegroundService(
                             appContext,
-                            BluetoothHidService.connectLastIntent(appContext),
+                            BluetoothHidService.connectHostIntent(appContext, resolvedAddress),
                         )
                     }.onFailure {
                         openMainActivity(appContext)
@@ -122,7 +149,15 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_TOGGLE_CONNECT = "com.tutouch.app.widget.ACTION_TOGGLE_CONNECT"
 
+        private const val ICON_TINT_DARK_PRIMARY = 0xFFF4F1EA.toInt()
+        private const val ICON_TINT_ON_VERMILION = 0xFFFFFAF6.toInt()
+        private const val ICON_TINT_ON_SAND = 0xFF1D1A15.toInt()
+
         private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        private suspend fun readSettingsSafe(context: Context): UserSettings = runCatching {
+            SettingsRepository(context).settingsFlow.first()
+        }.getOrDefault(UserSettings())
 
         fun requestWidgetUpdate(context: Context) {
             val appContext = context.applicationContext
@@ -132,25 +167,73 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
             if (ids.isEmpty()) return
 
             widgetScope.launch {
-                val settings = runCatching {
-                    SettingsRepository(appContext).settingsFlow.first()
-                }.getOrDefault(UserSettings())
+                val settings = readSettingsSafe(appContext)
                 val state = BluetoothHidService.liveConnectionState.value
                 ids.forEach { widgetId ->
-                    manager.updateAppWidget(
-                        widgetId,
-                        buildRemoteViews(appContext, state, settings),
-                    )
+                    updateSingleWidget(appContext, manager, widgetId, state, settings)
                 }
             }
         }
 
-        private fun buildRemoteViews(
+        private fun updateSingleWidget(
             context: Context,
+            manager: AppWidgetManager,
+            widgetId: Int,
+            state: ConnectionState,
+            settings: UserSettings,
+            optionsOverride: Bundle? = null,
+        ) {
+            val remoteViews = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Live responsive layout switching while dragging resize handles on Android 12+
+                RemoteViews(
+                    mapOf(
+                        SizeF(180f, 56f) to buildRemoteViewsForTier(
+                            context = context,
+                            tier = WidgetSizeTier.COMPACT_4X1,
+                            state = state,
+                            settings = settings,
+                        ),
+                        SizeF(250f, 108f) to buildRemoteViewsForTier(
+                            context = context,
+                            tier = WidgetSizeTier.STANDARD_4X2,
+                            state = state,
+                            settings = settings,
+                        ),
+                        SizeF(250f, 200f) to buildRemoteViewsForTier(
+                            context = context,
+                            tier = WidgetSizeTier.EXPANDED_4X4,
+                            state = state,
+                            settings = settings,
+                        ),
+                    ),
+                )
+            } else {
+                val options = optionsOverride ?: manager.getAppWidgetOptions(widgetId)
+                val minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                val minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+                val tier = WidgetSizeTier.fromDimensions(minWidthDp, minHeightDp)
+                buildRemoteViewsForTier(
+                    context = context,
+                    tier = tier,
+                    state = state,
+                    settings = settings,
+                )
+            }
+            manager.updateAppWidget(widgetId, remoteViews)
+        }
+
+        private fun buildRemoteViewsForTier(
+            context: Context,
+            tier: WidgetSizeTier,
             state: ConnectionState,
             settings: UserSettings,
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_tutouch)
+            val layoutId = when (tier) {
+                WidgetSizeTier.COMPACT_4X1 -> R.layout.widget_tutouch_compact
+                WidgetSizeTier.STANDARD_4X2 -> R.layout.widget_tutouch_standard
+                WidgetSizeTier.EXPANDED_4X4 -> R.layout.widget_tutouch_expanded
+            }
+            val views = RemoteViews(context.packageName, layoutId)
             val isConnected = state is ConnectionState.Connected
             val isConnecting = state is ConnectionState.Connecting
 
@@ -191,12 +274,15 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
             }
 
             views.setTextViewText(R.id.widget_host_name, hostTitle)
-            views.setTextViewText(R.id.widget_status_text, statusSubtitle)
-            views.setTextColor(R.id.widget_status_text, statusColor)
             views.setImageViewResource(R.id.widget_status_led, ledRes)
             views.setTextViewText(R.id.widget_btn_connect, connectLabel)
             views.setTextColor(R.id.widget_btn_connect, chipTextColor)
             views.setInt(R.id.widget_btn_connect, "setBackgroundResource", chipBgRes)
+
+            if (tier != WidgetSizeTier.COMPACT_4X1) {
+                views.setTextViewText(R.id.widget_status_text, statusSubtitle)
+                views.setTextColor(R.id.widget_status_text, statusColor)
+            }
 
             val openAppIntent = PendingIntent.getActivity(
                 context,
@@ -216,42 +302,67 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_btn_connect, toggleConnectIntent)
 
-            if (isConnected) {
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_vol_down,
-                    serviceActionPendingIntent(context, 3002, BluetoothHidService.ACTION_VOLUME_DOWN),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_vol_up,
-                    serviceActionPendingIntent(context, 3003, BluetoothHidService.ACTION_VOLUME_UP),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_mute,
-                    serviceActionPendingIntent(context, 3004, BluetoothHidService.ACTION_MUTE),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_play_pause,
-                    serviceActionPendingIntent(context, 3005, BluetoothHidService.ACTION_PLAY_PAUSE),
-                )
-            } else {
-                views.setOnClickPendingIntent(R.id.widget_btn_vol_down, openAppIntent)
-                views.setOnClickPendingIntent(R.id.widget_btn_vol_up, openAppIntent)
-                views.setOnClickPendingIntent(R.id.widget_btn_mute, openAppIntent)
-                views.setOnClickPendingIntent(R.id.widget_btn_play_pause, openAppIntent)
+            // Icon tints for dark resting style (Task 3 adds full Dark / White / Glass dynamic palettes)
+            views.setInt(R.id.widget_btn_mute, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+            views.setInt(R.id.widget_btn_play_pause, "setColorFilter", ICON_TINT_ON_VERMILION)
+
+            bindRemoteAction(views, context, R.id.widget_btn_mute, 3004, RemoteAction.MUTE, isConnected, openAppIntent)
+            bindRemoteAction(views, context, R.id.widget_btn_play_pause, 3005, RemoteAction.PLAY_PAUSE, isConnected, openAppIntent)
+
+            if (tier == WidgetSizeTier.STANDARD_4X2 || tier == WidgetSizeTier.EXPANDED_4X4) {
+                views.setInt(R.id.widget_btn_vol_down, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_btn_vol_up, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                bindRemoteAction(views, context, R.id.widget_btn_vol_down, 3002, RemoteAction.VOLUME_DOWN, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_btn_vol_up, 3003, RemoteAction.VOLUME_UP, isConnected, openAppIntent)
+            }
+
+            if (tier == WidgetSizeTier.STANDARD_4X2) {
+                views.setInt(R.id.widget_btn_prev, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_btn_next, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                bindRemoteAction(views, context, R.id.widget_btn_prev, 3006, RemoteAction.MEDIA_PREV, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_btn_next, 3007, RemoteAction.MEDIA_NEXT, isConnected, openAppIntent)
+            }
+
+            if (tier == WidgetSizeTier.EXPANDED_4X4) {
+                views.setInt(R.id.widget_dpad_up, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_dpad_down, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_dpad_left, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_dpad_right, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_btn_back, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_btn_home, "setColorFilter", ICON_TINT_ON_SAND)
+
+                bindRemoteAction(views, context, R.id.widget_dpad_up, 3010, RemoteAction.DPAD_UP, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_dpad_down, 3011, RemoteAction.DPAD_DOWN, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_dpad_left, 3012, RemoteAction.DPAD_LEFT, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_dpad_right, 3013, RemoteAction.DPAD_RIGHT, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_dpad_ok, 3014, RemoteAction.OK, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_btn_back, 3015, RemoteAction.BACK, isConnected, openAppIntent)
+                bindRemoteAction(views, context, R.id.widget_btn_home, 3016, RemoteAction.HOME, isConnected, openAppIntent)
             }
 
             return views
         }
 
-        private fun serviceActionPendingIntent(
+        private fun bindRemoteAction(
+            views: RemoteViews,
             context: Context,
+            viewId: Int,
             requestCode: Int,
-            action: String,
-        ): PendingIntent = PendingIntent.getService(
-            context,
-            requestCode,
-            Intent(context, BluetoothHidService::class.java).setAction(action),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+            action: RemoteAction,
+            isConnected: Boolean,
+            fallbackIntent: PendingIntent,
+        ) {
+            val intent = if (isConnected) {
+                PendingIntent.getService(
+                    context,
+                    requestCode,
+                    BluetoothHidService.remoteActionIntent(context, action),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            } else {
+                fallbackIntent
+            }
+            views.setOnClickPendingIntent(viewId, intent)
+        }
     }
 }

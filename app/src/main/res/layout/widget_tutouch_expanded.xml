@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expanded 4x4 Mini Couch Remote: Header + Sculpted D-Pad & Vertical VOL Rocker + Back / Home / Mute / Play-Pause -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="12dp">
+
+    <!-- Top status header + pill connection toggle -->
+    <LinearLayout
+        android:id="@+id/widget_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_status_led"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_led_disconnected" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_host_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textColor="#F4F1EA"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/widget_status_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_status_disconnected"
+                android:textColor="#8C867D"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_btn_connect"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/widget_chip_connect_bg"
+            android:clickable="true"
+            android:contentDescription="@string/widget_action_connect"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/widget_action_connect"
+            android:textColor="#F0E8DA"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Center Couch Remote Body: Circular D-Pad Wheel + Tall Vertical VOL Rocker -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="10dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <!-- Circular D-Pad Dish -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1">
+
+            <FrameLayout
+                android:id="@+id/widget_dpad_dish"
+                android:layout_width="156dp"
+                android:layout_height="156dp"
+                android:layout_gravity="center"
+                android:background="@drawable/widget_dpad_dish_bg"
+                android:padding="6dp">
+
+                <ImageButton
+                    android:id="@+id/widget_dpad_up"
+                    android:layout_width="68dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="top|center_horizontal"
+                    android:background="@drawable/widget_rocker_half_bg"
+                    android:contentDescription="@string/widget_action_dpad_up"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_widget_arrow_up" />
+
+                <ImageButton
+                    android:id="@+id/widget_dpad_down"
+                    android:layout_width="68dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:background="@drawable/widget_rocker_half_bg"
+                    android:contentDescription="@string/widget_action_dpad_down"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_widget_arrow_down" />
+
+                <ImageButton
+                    android:id="@+id/widget_dpad_left"
+                    android:layout_width="44dp"
+                    android:layout_height="68dp"
+                    android:layout_gravity="center_vertical|start"
+                    android:background="@drawable/widget_rocker_half_bg"
+                    android:contentDescription="@string/widget_action_dpad_left"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_widget_arrow_left" />
+
+                <ImageButton
+                    android:id="@+id/widget_dpad_right"
+                    android:layout_width="44dp"
+                    android:layout_height="68dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:background="@drawable/widget_rocker_half_bg"
+                    android:contentDescription="@string/widget_action_dpad_right"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_widget_arrow_right" />
+
+                <TextView
+                    android:id="@+id/widget_dpad_ok"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/widget_primary_circle_bg"
+                    android:clickable="true"
+                    android:contentDescription="@string/widget_action_ok"
+                    android:focusable="true"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="@string/widget_label_ok"
+                    android:textColor="#FFFFFAF6"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+        </FrameLayout>
+
+        <!-- Tall Vertical Volume Rocker Pill -->
+        <LinearLayout
+            android:id="@+id/widget_vol_rocker"
+            android:layout_width="62dp"
+            android:layout_height="156dp"
+            android:background="@drawable/widget_rocker_bg"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="4dp">
+
+            <ImageButton
+                android:id="@+id/widget_btn_vol_up"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_rocker_half_bg"
+                android:contentDescription="@string/widget_action_vol_up"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_plus" />
+
+            <TextView
+                android:id="@+id/widget_vol_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.1"
+                android:text="@string/widget_label_vol"
+                android:textColor="#A49E94"
+                android:textSize="10sp" />
+
+            <ImageButton
+                android:id="@+id/widget_btn_vol_down"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_rocker_half_bg"
+                android:contentDescription="@string/widget_action_vol_down"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_minus" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Bottom 4-Key Row: Back | Sand Home | Mute | Vermilion Play/Pause -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/widget_btn_back"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="@drawable/widget_circle_key_bg"
+                android:contentDescription="@string/widget_action_back"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_back" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/widget_btn_home"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="@drawable/widget_sand_circle_bg"
+                android:contentDescription="@string/widget_action_home"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_home" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/widget_btn_mute"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="@drawable/widget_circle_key_bg"
+                android:contentDescription="@string/widget_action_mute"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_mute" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageButton
+                android:id="@+id/widget_btn_play_pause"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="@drawable/widget_primary_circle_bg"
+                android:contentDescription="@string/widget_action_play_pause"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_play_pause" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -4,7 +4,7 @@
     <string name="notification_channel_hid_description">Keeps your phone connected as a wireless mouse, keyboard, and remote.</string>
     <string name="tile_tutouch_label">TuTouch</string>
     <string name="widget_name">TuTouch Quick Remote</string>
-    <string name="widget_description">Quickly reconnect, mute, play/pause, and adjust volume from your home screen.</string>
+    <string name="widget_description">Resizable home-screen TV &amp; PC remote — shrinks to a 4×1 bar or expands into a 4×4 mini D-Pad remote.</string>
     <string name="widget_status_connected">Connected</string>
     <string name="widget_status_connecting">Connecting…</string>
     <string name="widget_status_disconnected">Disconnected</string>
@@ -14,4 +14,15 @@
     <string name="widget_action_vol_up">Volume up</string>
     <string name="widget_action_mute">Mute</string>
     <string name="widget_action_play_pause">Play or pause</string>
+    <string name="widget_action_prev">Previous track</string>
+    <string name="widget_action_next">Next track</string>
+    <string name="widget_action_back">Back</string>
+    <string name="widget_action_home">Home</string>
+    <string name="widget_action_dpad_up">Navigate up</string>
+    <string name="widget_action_dpad_down">Navigate down</string>
+    <string name="widget_action_dpad_left">Navigate left</string>
+    <string name="widget_action_dpad_right">Navigate right</string>
+    <string name="widget_action_ok">Confirm OK</string>
+    <string name="widget_label_vol">VOL</string>
+    <string name="widget_label_ok">OK</string>
 </resources>
