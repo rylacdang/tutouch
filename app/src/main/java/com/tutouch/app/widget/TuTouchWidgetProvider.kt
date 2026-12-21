@@ -149,10 +149,6 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_TOGGLE_CONNECT = "com.tutouch.app.widget.ACTION_TOGGLE_CONNECT"
 
-        private const val ICON_TINT_DARK_PRIMARY = 0xFFF4F1EA.toInt()
-        private const val ICON_TINT_ON_VERMILION = 0xFFFFFAF6.toInt()
-        private const val ICON_TINT_ON_SAND = 0xFF1D1A15.toInt()
-
         private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         private suspend fun readSettingsSafe(context: Context): UserSettings = runCatching {
@@ -227,12 +223,14 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
             tier: WidgetSizeTier,
             state: ConnectionState,
             settings: UserSettings,
+            style: WidgetStyle = WidgetStyle.MATCH_APP,
         ): RemoteViews {
             val layoutId = when (tier) {
                 WidgetSizeTier.COMPACT_4X1 -> R.layout.widget_tutouch_compact
                 WidgetSizeTier.STANDARD_4X2 -> R.layout.widget_tutouch_standard
                 WidgetSizeTier.EXPANDED_4X4 -> R.layout.widget_tutouch_expanded
             }
+            val palette = WidgetPalette.resolve(style = style, appThemeMode = settings.themeMode)
             val views = RemoteViews(context.packageName, layoutId)
             val isConnected = state is ConnectionState.Connected
             val isConnecting = state is ConnectionState.Connecting
@@ -258,22 +256,25 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
                 context.getString(R.string.widget_action_connect)
             }
             val statusColor = when (state) {
-                is ConnectionState.Connected -> 0xFF34C769.toInt()
-                is ConnectionState.Connecting -> 0xFFEAB308.toInt()
-                else -> 0xFF8C867D.toInt()
+                is ConnectionState.Connected -> palette.statusConnectedColor
+                is ConnectionState.Connecting -> palette.statusConnectingColor
+                else -> palette.statusDisconnectedColor
             }
             val chipBgRes = if (isConnected || isConnecting) {
-                R.drawable.widget_chip_disconnect_bg
+                palette.chipDisconnectBgRes
             } else {
-                R.drawable.widget_chip_connect_bg
+                palette.chipConnectBgRes
             }
             val chipTextColor = if (isConnected || isConnecting) {
-                0xFFA49E94.toInt()
+                palette.chipDisconnectTextColor
             } else {
-                0xFFF0E8DA.toInt()
+                palette.chipConnectTextColor
             }
 
+            // Apply dynamic skeuomorphic palette (Obsidian Dark / Ceramic White / Glass Dark / Glass Light)
+            views.setInt(R.id.widget_root, "setBackgroundResource", palette.rootBgRes)
             views.setTextViewText(R.id.widget_host_name, hostTitle)
+            views.setTextColor(R.id.widget_host_name, palette.hostNameColor)
             views.setImageViewResource(R.id.widget_status_led, ledRes)
             views.setTextViewText(R.id.widget_btn_connect, connectLabel)
             views.setTextColor(R.id.widget_btn_connect, chipTextColor)
@@ -302,34 +303,53 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_btn_connect, toggleConnectIntent)
 
-            // Icon tints for dark resting style (Task 3 adds full Dark / White / Glass dynamic palettes)
-            views.setInt(R.id.widget_btn_mute, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-            views.setInt(R.id.widget_btn_play_pause, "setColorFilter", ICON_TINT_ON_VERMILION)
+            views.setInt(R.id.widget_btn_mute, "setBackgroundResource", palette.circleKeyBgRes)
+            views.setInt(R.id.widget_btn_mute, "setColorFilter", palette.iconTint)
+            views.setInt(R.id.widget_btn_play_pause, "setBackgroundResource", palette.primaryCircleBgRes)
+            views.setInt(R.id.widget_btn_play_pause, "setColorFilter", palette.primaryIconTint)
 
             bindRemoteAction(views, context, R.id.widget_btn_mute, 3004, RemoteAction.MUTE, isConnected, openAppIntent)
             bindRemoteAction(views, context, R.id.widget_btn_play_pause, 3005, RemoteAction.PLAY_PAUSE, isConnected, openAppIntent)
 
             if (tier == WidgetSizeTier.STANDARD_4X2 || tier == WidgetSizeTier.EXPANDED_4X4) {
-                views.setInt(R.id.widget_btn_vol_down, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-                views.setInt(R.id.widget_btn_vol_up, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_vol_rocker, "setBackgroundResource", palette.rockerBgRes)
+                views.setInt(R.id.widget_btn_vol_down, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_btn_vol_up, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_btn_vol_down, "setColorFilter", palette.iconTint)
+                views.setInt(R.id.widget_btn_vol_up, "setColorFilter", palette.iconTint)
+                views.setTextColor(R.id.widget_vol_label, palette.volLabelColor)
                 bindRemoteAction(views, context, R.id.widget_btn_vol_down, 3002, RemoteAction.VOLUME_DOWN, isConnected, openAppIntent)
                 bindRemoteAction(views, context, R.id.widget_btn_vol_up, 3003, RemoteAction.VOLUME_UP, isConnected, openAppIntent)
             }
 
             if (tier == WidgetSizeTier.STANDARD_4X2) {
-                views.setInt(R.id.widget_btn_prev, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-                views.setInt(R.id.widget_btn_next, "setColorFilter", ICON_TINT_DARK_PRIMARY)
+                views.setInt(R.id.widget_divider, "setBackgroundColor", palette.dividerColor)
+                views.setInt(R.id.widget_media_cluster, "setBackgroundResource", palette.rockerBgRes)
+                views.setInt(R.id.widget_btn_prev, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_btn_next, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_btn_prev, "setColorFilter", palette.iconTint)
+                views.setInt(R.id.widget_btn_next, "setColorFilter", palette.iconTint)
                 bindRemoteAction(views, context, R.id.widget_btn_prev, 3006, RemoteAction.MEDIA_PREV, isConnected, openAppIntent)
                 bindRemoteAction(views, context, R.id.widget_btn_next, 3007, RemoteAction.MEDIA_NEXT, isConnected, openAppIntent)
             }
 
             if (tier == WidgetSizeTier.EXPANDED_4X4) {
-                views.setInt(R.id.widget_dpad_up, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-                views.setInt(R.id.widget_dpad_down, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-                views.setInt(R.id.widget_dpad_left, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-                views.setInt(R.id.widget_dpad_right, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-                views.setInt(R.id.widget_btn_back, "setColorFilter", ICON_TINT_DARK_PRIMARY)
-                views.setInt(R.id.widget_btn_home, "setColorFilter", ICON_TINT_ON_SAND)
+                views.setInt(R.id.widget_dpad_dish, "setBackgroundResource", palette.dpadDishBgRes)
+                views.setInt(R.id.widget_dpad_up, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_dpad_down, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_dpad_left, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_dpad_right, "setBackgroundResource", palette.rockerHalfBgRes)
+                views.setInt(R.id.widget_dpad_up, "setColorFilter", palette.iconTint)
+                views.setInt(R.id.widget_dpad_down, "setColorFilter", palette.iconTint)
+                views.setInt(R.id.widget_dpad_left, "setColorFilter", palette.iconTint)
+                views.setInt(R.id.widget_dpad_right, "setColorFilter", palette.iconTint)
+                views.setInt(R.id.widget_dpad_ok, "setBackgroundResource", palette.primaryCircleBgRes)
+                views.setTextColor(R.id.widget_dpad_ok, palette.primaryIconTint)
+
+                views.setInt(R.id.widget_btn_back, "setBackgroundResource", palette.circleKeyBgRes)
+                views.setInt(R.id.widget_btn_back, "setColorFilter", palette.iconTint)
+                views.setInt(R.id.widget_btn_home, "setBackgroundResource", palette.sandCircleBgRes)
+                views.setInt(R.id.widget_btn_home, "setColorFilter", palette.homeIconTint)
 
                 bindRemoteAction(views, context, R.id.widget_dpad_up, 3010, RemoteAction.DPAD_UP, isConnected, openAppIntent)
                 bindRemoteAction(views, context, R.id.widget_dpad_down, 3011, RemoteAction.DPAD_DOWN, isConnected, openAppIntent)
