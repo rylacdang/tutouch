@@ -4,7 +4,7 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
-## [Unreleased]
+## [2.1.0] — 2026-12-21
 
 **Widget 2.0** update (`versionCode = 6`) — truly responsive multi-size skeuomorphic home-screen widgets (`4×1` bar, `4×2` quick remote, `4×4` Mini Couch D-Pad remote), Obsidian Dark / Ceramic White / Translucent Glass styles, and a per-widget live-preview customizer with host pinning and custom quick actions.
 
