@@ -18,6 +18,9 @@
     <string name="widget_action_next">Next track</string>
     <string name="widget_action_back">Back</string>
     <string name="widget_action_home">Home</string>
+    <string name="widget_action_source">Source</string>
+    <string name="widget_action_search">Search</string>
+    <string name="widget_config_title">Customize Widget</string>
     <string name="widget_action_dpad_up">Navigate up</string>
     <string name="widget_action_dpad_down">Navigate down</string>
     <string name="widget_action_dpad_left">Navigate left</string>
