@@ -242,6 +242,7 @@ private fun TuTouchAppShell(
                         onKeepScreenAwakeChange = viewModel::setKeepScreenAwake,
                         onNotificationMediaControlsChange = viewModel::setNotificationMediaControls,
                         onShowPresenterModeChange = viewModel::setShowPresenterMode,
+                        onAutoOpenSoftKeyboardChange = viewModel::setAutoOpenSoftKeyboard,
                         onQuickShortcutSlotChange = viewModel::setQuickShortcutSlot,
                         onResetQuickShortcuts = viewModel::resetQuickShortcuts,
                         onVibrationStrengthChange = viewModel::setVibrationStrength,
@@ -327,7 +328,10 @@ private fun TuTouchAppShell(
 
             if (isKeyboardOpen) {
                 KeyboardSheet(
+                    initialMode = uiState.settings.lastKeyboardMode,
+                    autoOpenSoftKeyboard = uiState.settings.autoOpenSoftKeyboard,
                     quickShortcuts = uiState.settings.quickShortcuts,
+                    onModeChanged = viewModel::setLastKeyboardMode,
                     onTapKey = viewModel::tapKeyCode,
                     onTapRemoteAction = viewModel::tapRemoteAction,
                     onSendTextBatch = viewModel::sendTextBatch,

@@ -15,6 +15,7 @@ import com.tutouch.app.bluetooth.BondedHost
 import com.tutouch.app.bluetooth.ConnectionState
 import com.tutouch.app.data.AppThemeMode
 import com.tutouch.app.data.ControllerMode
+import com.tutouch.app.data.KeyboardEntryMode
 import com.tutouch.app.data.SettingsRepository
 import com.tutouch.app.data.UserSettings
 import com.tutouch.app.data.VibrationStrength
@@ -333,6 +334,18 @@ class RemoteViewModel(
     fun setShowPresenterMode(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setShowPresenterMode(enabled)
+        }
+    }
+
+    fun setAutoOpenSoftKeyboard(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoOpenSoftKeyboard(enabled)
+        }
+    }
+
+    fun setLastKeyboardMode(mode: KeyboardEntryMode) {
+        viewModelScope.launch {
+            settingsRepository.setLastKeyboardMode(mode)
         }
     }
 

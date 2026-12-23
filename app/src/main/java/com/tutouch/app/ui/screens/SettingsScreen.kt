@@ -102,6 +102,7 @@ fun SettingsScreen(
     onKeepScreenAwakeChange: (Boolean) -> Unit,
     onNotificationMediaControlsChange: (Boolean) -> Unit,
     onShowPresenterModeChange: (Boolean) -> Unit,
+    onAutoOpenSoftKeyboardChange: (Boolean) -> Unit,
     onQuickShortcutSlotChange: (Int, QuickShortcut) -> Unit,
     onResetQuickShortcuts: () -> Unit,
     onVibrationStrengthChange: (VibrationStrength) -> Unit,
@@ -297,6 +298,13 @@ fun SettingsScreen(
                     subtitle = "Always show the Slides clicker tab, not just for Desktop hosts.",
                     checked = settings.showPresenterMode,
                     onCheckedChange = onShowPresenterModeChange,
+                )
+                CardRowDivider()
+                ToggleRow(
+                    title = "Auto-open phone keyboard",
+                    subtitle = "Pop up Android's keyboard automatically when opening Keyboard & Numpad. Keep off for instant sheet opening.",
+                    checked = settings.autoOpenSoftKeyboard,
+                    onCheckedChange = onAutoOpenSoftKeyboardChange,
                 )
                 CardRowDivider()
                 VibrationStrengthRow(

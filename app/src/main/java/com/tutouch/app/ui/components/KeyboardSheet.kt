@@ -91,6 +91,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tutouch.app.data.KeyboardEntryMode
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.KeyCodeMapper
 import com.tutouch.app.hid.QuickShortcut
@@ -98,12 +99,6 @@ import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.ui.feedback.LocalTactileFeedback
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlinx.coroutines.flow.first
-
-private enum class KeyboardEntryMode(val label: String) {
-    LIVE("Live"),
-    BATCH("Batch"),
-    NUMPAD("Numpad"),
-}
 
 private data class InputFeedback(
     val message: String,
@@ -113,7 +108,10 @@ private data class InputFeedback(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KeyboardSheet(
+    initialMode: KeyboardEntryMode,
+    autoOpenSoftKeyboard: Boolean,
     quickShortcuts: List<QuickShortcut>,
+    onModeChanged: (KeyboardEntryMode) -> Unit,
     onTapKey: (keyCode: Int, modifiers: Int) -> Unit,
     onTapRemoteAction: (RemoteAction) -> Unit,
     onSendTextBatch: (text: String) -> Unit,
@@ -125,7 +123,7 @@ fun KeyboardSheet(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
-    var mode by rememberSaveable { mutableStateOf(KeyboardEntryMode.LIVE) }
+    var mode by rememberSaveable { mutableStateOf(initialMode) }
     var batchText by rememberSaveable { mutableStateOf("") }
     var lastSentPreview by rememberSaveable { mutableStateOf("") }
     var inputFeedback by remember { mutableStateOf<InputFeedback?>(null) }
@@ -266,18 +264,20 @@ fun KeyboardSheet(
         }
     }
 
-    // Wait for the initial bottom-sheet reveal to settle before focusing the IME (avoids mid-slide jank);
-    // subsequent Live <-> Batch switches focus immediately with zero artificial delay.
-    LaunchedEffect(mode) {
+    // Only summon Android's soft keyboard on open when autoOpenSoftKeyboard is enabled;
+    // keeping it off lets the sheet slide up instantly with zero IME layout fight.
+    LaunchedEffect(mode, autoOpenSoftKeyboard) {
         if (mode == KeyboardEntryMode.NUMPAD) {
             keyboardController?.hide()
             sheetOpenedOnce = true
-        } else {
+        } else if (autoOpenSoftKeyboard) {
             if (!sheetOpenedOnce) {
                 snapshotFlow { sheetState.currentValue == SheetValue.Expanded }.first { it }
                 sheetOpenedOnce = true
             }
             runCatching { focusRequester.requestFocus() }
+        } else {
+            sheetOpenedOnce = true
         }
     }
 
@@ -324,6 +324,7 @@ fun KeyboardSheet(
                     if (mode != next) {
                         triggerTactile()
                         mode = next
+                        onModeChanged(next)
                     }
                 },
             )

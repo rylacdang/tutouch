@@ -44,6 +44,19 @@ enum class AppThemeMode(
     }
 }
 
+enum class KeyboardEntryMode(
+    val id: String,
+    val label: String,
+) {
+    LIVE(id = "live", label = "Live"),
+    BATCH(id = "batch", label = "Batch"),
+    NUMPAD(id = "numpad", label = "Numpad");
+
+    companion object {
+        fun fromId(id: String?): KeyboardEntryMode = entries.firstOrNull { it.id == id } ?: LIVE
+    }
+}
+
 enum class VibrationStrength(
     val id: String,
     val label: String,
@@ -88,6 +101,8 @@ data class UserSettings(
     val pointerAcceleration: Boolean = true,
     val notificationMediaControls: Boolean = true,
     val showPresenterMode: Boolean = false,
+    val autoOpenSoftKeyboard: Boolean = false,
+    val lastKeyboardMode: KeyboardEntryMode = KeyboardEntryMode.LIVE,
     val quickShortcuts: List<QuickShortcut> = QuickShortcut.DEFAULT_SLOTS,
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val autoCheckUpdates: Boolean = true,
@@ -201,6 +216,8 @@ class SettingsRepository(
             pointerAcceleration = prefs[KEY_POINTER_ACCELERATION] ?: true,
             notificationMediaControls = prefs[KEY_NOTIFICATION_MEDIA_CONTROLS] ?: true,
             showPresenterMode = prefs[KEY_SHOW_PRESENTER_MODE] ?: false,
+            autoOpenSoftKeyboard = prefs[KEY_AUTO_OPEN_SOFT_KEYBOARD] ?: false,
+            lastKeyboardMode = KeyboardEntryMode.fromId(prefs[KEY_LAST_KEYBOARD_MODE]),
             quickShortcuts = QuickShortcut.parseSlots(prefs[KEY_QUICK_SHORTCUTS]),
             themeMode = AppThemeMode.fromId(prefs[KEY_THEME_MODE]),
             autoCheckUpdates = prefs[KEY_AUTO_CHECK_UPDATES] ?: true,
@@ -327,6 +344,18 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setAutoOpenSoftKeyboard(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AUTO_OPEN_SOFT_KEYBOARD] = enabled
+        }
+    }
+
+    suspend fun setLastKeyboardMode(mode: KeyboardEntryMode) {
+        dataStore.edit { prefs ->
+            prefs[KEY_LAST_KEYBOARD_MODE] = mode.id
+        }
+    }
+
     suspend fun setQuickShortcutSlot(slotIndex: Int, shortcut: QuickShortcut) {
         if (slotIndex !in 0 until QuickShortcut.SLOT_COUNT) return
         dataStore.edit { prefs ->
@@ -392,6 +421,8 @@ class SettingsRepository(
         private val KEY_POINTER_ACCELERATION = booleanPreferencesKey("pointer_acceleration")
         private val KEY_NOTIFICATION_MEDIA_CONTROLS = booleanPreferencesKey("notification_media_controls")
         private val KEY_SHOW_PRESENTER_MODE = booleanPreferencesKey("show_presenter_mode")
+        private val KEY_AUTO_OPEN_SOFT_KEYBOARD = booleanPreferencesKey("auto_open_soft_keyboard")
+        private val KEY_LAST_KEYBOARD_MODE = stringPreferencesKey("last_keyboard_mode")
         private val KEY_QUICK_SHORTCUTS = stringPreferencesKey("quick_shortcuts")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
