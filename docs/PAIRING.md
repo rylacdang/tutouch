@@ -18,6 +18,8 @@ TuTouch connects over standard **Bluetooth HID** (Human Interface Device), so no
    - **macOS / Linux:** Standard **Bluetooth Settings → Connect / Pair**
 4. Return to **TuTouch**, tap **Refresh** in **Paired devices**, and tap **Connect** next to your TV or PC.
 
+> **Tip:** You can view these steps anytime inside the app via **Paired devices → Pairing help (TV & PC)**, and tap the pencil icon beside any device to set a friendly nickname (like `Living Room TV` or `Work Laptop`) across the app, notifications, tile, and widgets.
+
 ---
 
 ## 2. Host Profiles & Key Mappings
@@ -33,6 +35,8 @@ TuTouch remembers your selected profile per Bluetooth MAC address and auto-detec
 | **Menu** | Keyboard `Menu` | Consumer `Menu` | Keyboard `Menu` | Keyboard `Menu` |
 | **Vol − / Vol + / Mute** | Consumer Audio | `F9` / `F10` / `F8` | Consumer Audio | Consumer Audio |
 | **Media (Prev / Play / Next)** | Consumer Media | `Left` / `Space` / `Right` | Consumer Media | Consumer Media |
+| **Search** | `AC Search` (`0x0221`) | `AC Search` (`0x0221`) | `AC Search` (`0x0221`) | `Ctrl + F` |
+| **Power / Sleep** *(confirmation-guarded)* | `Consumer Power` (`0x0030`) | `Consumer Power` (`0x0030`) | `Consumer Power` (`0x0030`) | `Consumer Power` (`0x0030`) |
 
 ---
 
@@ -56,8 +60,11 @@ TuTouch remembers your selected profile per Bluetooth MAC address and auto-detec
 - Aggressive OEM battery managers (`HiOS`, `MIUI / HyperOS`, `OneUI`, `ColorOS`, `FunTouchOS`) may suspend background services.
 - In TuTouch, open **Settings → Battery** and set battery usage to **Unrestricted / Don't optimize**.
 
-### Air Mouse option shows "Air Mouse (No Gyro)"
-- Your phone does not expose a physical `Sensor.TYPE_GYROSCOPE` sensor. Touchpad, D-Pad, media keys, and Keyboard continue working normally.
+### Air Mouse shows "No Gyro"
+- Your phone does not expose a physical `Sensor.TYPE_GYROSCOPE` sensor. Touchpad, Remote, Slides, media keys, and Keyboard continue working normally.
 
 ### Mouse cursor does not appear on Smart TV home screen
-- Some Smart TVs (including Samsung Tizen) hide the mouse cursor on the system home menu and only display the pointer inside web browsers or supported apps. Use **D-Pad** mode on system menus and switch to **Touchpad** mode inside browsers.
+- Some Smart TVs (including Samsung Tizen) hide the mouse cursor on the system home menu and only display the pointer inside web browsers or supported apps. Use **Remote** mode on system menus and switch to **Touchpad** mode inside browsers.
+
+### In-app update prompts for "Install unknown apps"
+- Android requires a one-time permission before TuTouch can launch the system package installer for a verified GitHub Release APK. Tap **Allow & Install**, enable **Allow from this source** for TuTouch, return to the app, and tap **Install APK** — or tap **Open GitHub Releases in browser** to download manually.

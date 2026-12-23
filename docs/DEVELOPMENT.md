@@ -51,7 +51,7 @@ $env:TUTOUCH_KEY_PASSWORD = "your-key-password"
 .\gradlew.bat assembleRelease
 ```
 
-For automated GitHub Releases, store `TUTOUCH_KEYSTORE_BASE64`, `TUTOUCH_KEYSTORE_PASSWORD`, `TUTOUCH_KEY_ALIAS`, and `TUTOUCH_KEY_PASSWORD` in Repository Secrets—`.github/workflows/release.yml` signs and publishes the APK whenever you push a `v*` tag.
+For automated GitHub Releases, store `TUTOUCH_KEYSTORE_BASE64`, `TUTOUCH_KEYSTORE_PASSWORD`, `TUTOUCH_KEY_ALIAS`, and `TUTOUCH_KEY_PASSWORD` in Repository Secrets — `.github/workflows/release.yml` signs the APK, generates a `.sha256` checksum (verified by TuTouch's in-app updater), and publishes the GitHub Release whenever you push a `v*` tag.
 
 ---
 
@@ -75,10 +75,10 @@ adb connect <IP>:<CONNECT_PORT>
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-### Live HID & Sensor Logs
+### Live HID, Sensor & Feedback Logs
 
 ```powershell
-adb logcat -s BluetoothHidManager BluetoothHidService GyroAirMouse
+adb logcat -s BluetoothHidManager BluetoothHidService GyroAirMouse TactileFeedback
 ```
 
 ---
@@ -87,25 +87,43 @@ adb logcat -s BluetoothHidManager BluetoothHidService GyroAirMouse
 
 ```text
 app/src/main/java/com/tutouch/app/
-├── TuTouchApp.kt                  # Application & HID notification channel setup
-├── MainActivity.kt                # Compose host, edge-to-edge, sheets & navigation
+├── TuTouchApp.kt                    # Application & HID notification channel setup
+├── MainActivity.kt                  # Compose host, edge-to-edge theming, volume keys & dialogs
 ├── bluetooth/
-│   ├── BluetoothHidManager.kt     # BluetoothHidDevice proxy, registration, sendReport
-│   ├── BluetoothHidService.kt     # connectedDevice ForegroundService + notification
-│   └── ConnectionState.kt         # Connection state & BondedHost models
-├── hid/
-│   ├── HidConstants.kt            # Report IDs, sizes, USB HID usages & modifiers
-│   ├── HidDescriptor.kt           # Composite Keyboard + Mouse + Consumer descriptor
-│   ├── HidReportBuilder.kt        # Byte-array builders & delta clamping (-127..127)
-│   ├── HostProfile.kt             # Universal, Samsung Tizen, LG webOS, Desktop presets
-│   └── KeyCodeMapper.kt           # US ANSI ASCII -> HID keycode + modifier mapping
-├── sensor/
-│   └── GyroAirMouseEngine.kt      # GyroFilter (deadzone, smoothing) & SensorManager
+│   ├── BluetoothHidManager.kt       # BluetoothHidDevice proxy, registration & HID reports
+│   ├── BluetoothHidService.kt       # connectedDevice ForegroundService, notification & widget dispatch
+│   ├── ConnectionState.kt           # Connection state & BondedHost models
+│   └── TuTouchTileService.kt        # Android Quick Settings tile (1-tap connect/disconnect)
 ├── data/
-│   └── SettingsRepository.kt      # Preferences DataStore (MAC profiles, sensitivities)
+│   └── SettingsRepository.kt        # DataStore (MAC profiles/modes/nicknames, theme, vibration, updates)
+├── hid/
+│   ├── HidConstants.kt              # Report IDs, sizes, USB HID usages & modifiers
+│   ├── HidDescriptor.kt             # Composite Keyboard + Mouse + Consumer descriptor
+│   ├── HidReportBuilder.kt          # Byte-array builders & delta clamping (-127..127)
+│   ├── HostProfile.kt               # Universal, Samsung Tizen, LG webOS & Desktop key mappings
+│   ├── KeyCodeMapper.kt             # US ANSI ASCII -> HID keycode + modifier mapping
+│   ├── QuickShortcut.kt             # 12-action customizable keyboard shortcut catalog
+│   └── TrackpadMotionMath.kt        # Pointer acceleration & 2-finger scroll/pinch gesture math
+├── sensor/
+│   └── GyroAirMouseEngine.kt        # Low-pass filtered gyroscope aiming & deadzone suppression
+├── update/
+│   ├── SemVerComparator.kt          # Semantic version parsing & comparison (v-prefix & prereleases)
+│   ├── GitHubReleaseChecker.kt      # Zero-dependency GitHub /releases/latest JSON checker
+│   └── ApkUpdater.kt                # Progress download, SHA-256 verification & FileProvider install
+├── widget/
+│   ├── WidgetSizeTier.kt            # Responsive 4x1 / 4x2 / 4x4 breakpoint resolver
+│   ├── WidgetPalette.kt             # Obsidian Dark, Ceramic White, Glass Dark & Glass Light styles
+│   ├── WidgetConfigStore.kt         # Per-appWidgetId DataStore (style, pinned host, quick buttons)
+│   ├── TuTouchWidgetProvider.kt     # Resizable multi-size AppWidget provider & action binding
+│   └── TuTouchWidgetConfigActivity.kt # Compose live-preview widget customizer & reconfiguration
 └── ui/
-    ├── RemoteViewModel.kt         # Binds BluetoothHidService, GyroAirMouseEngine & DataStore
-    ├── theme/                     # Color, Shape, Typography & Material 3 tokens
-    ├── components/                # ConnectionBanner, DevicePickerSheet, KeyboardSheet, PermissionGate, HardwareControls
-    └── screens/                   # ControllerScreen (D-Pad/Trackpad + Thumb Deck), SettingsScreen
+    ├── RemoteViewModel.kt           # Binds BluetoothHidService, GyroAirMouseEngine, DataStore & updater
+    ├── feedback/
+    │   └── TactileFeedback.kt       # Calibrated VibratorManager pulses & SoundPool keycap clicks
+    ├── theme/                       # Obsidian Dark & Ceramic White hardware tokens, typography & shapes
+    ├── components/                  # ConnectionBanner, DevicePickerSheet, KeyboardSheet, UpdateDialog,
+    │                                # PermissionGate & skeuomorphic HardwareControls
+    └── screens/                     # ControllerScreen (Remote / Touchpad / Slides), SettingsScreen
 ```
+
+Unit tests live under `app/src/test/java/com/tutouch/app/` covering HID report builders, host profile overrides, trackpad gesture math, gyroscope filtering, keyboard shortcuts, responsive widget tiers/configs, SemVer comparison, SHA-256 parsing, vibration migration, and custom nicknames (`.\gradlew.bat testDebugUnitTest`).
