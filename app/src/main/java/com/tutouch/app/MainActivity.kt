@@ -250,7 +250,6 @@ private fun TuTouchAppShell(
                         isCheckingUpdates = uiState.isCheckingUpdates,
                         availableUpdateTag = uiState.availableUpdate?.tagName,
                         updateStatusMessage = uiState.updateStatusMessage,
-                        onAutoCheckUpdatesChange = viewModel::setAutoCheckUpdates,
                         onCheckForUpdates = {
                             if (uiState.availableUpdate != null) {
                                 viewModel.openAvailableUpdateDialog()
@@ -346,7 +345,6 @@ private fun TuTouchAppShell(
                     settings = uiState.settings,
                     onSelectHost = viewModel::connectToHost,
                     onDisconnect = viewModel::disconnect,
-                    onSendPower = { viewModel.tapRemoteAction(RemoteAction.POWER) },
                     onSelectProfile = viewModel::setProfileForHost,
                     onRenameHost = viewModel::setNicknameForHost,
                     onRefresh = viewModel::refreshBondedHosts,

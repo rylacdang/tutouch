@@ -110,7 +110,6 @@ fun SettingsScreen(
     isCheckingUpdates: Boolean,
     availableUpdateTag: String?,
     updateStatusMessage: String?,
-    onAutoCheckUpdatesChange: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -472,15 +471,9 @@ fun SettingsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 CardRowDivider()
-
-                ToggleRow(
-                    title = "Auto-check for updates",
-                    subtitle = "Check GitHub Releases once a day for newer versions.",
-                    checked = settings.autoCheckUpdates,
-                    onCheckedChange = onAutoCheckUpdatesChange,
-                )
+                Spacer(modifier = Modifier.height(10.dp))
 
                 val hw = TuTouchTokens.colors
                 val hasUpdate = !availableUpdateTag.isNullOrBlank()
@@ -500,7 +493,6 @@ fun SettingsScreen(
                     onClick = onCheckForUpdates,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
                         .height(48.dp),
                 ) {
                     Row(

@@ -64,9 +64,9 @@ enum class VibrationStrength(
     val amplitude: Int,
 ) {
     OFF(id = "off", label = "Off", durationMs = 0L, amplitude = 0),
-    LIGHT(id = "light", label = "Light", durationMs = 12L, amplitude = 72),
-    MEDIUM(id = "medium", label = "Medium", durationMs = 22L, amplitude = 152),
-    STRONG(id = "strong", label = "Strong", durationMs = 34L, amplitude = 240);
+    LIGHT(id = "light", label = "Light", durationMs = 28L, amplitude = 145),
+    MEDIUM(id = "medium", label = "Medium", durationMs = 50L, amplitude = 215),
+    STRONG(id = "strong", label = "Strong", durationMs = 85L, amplitude = 255);
 
     val isEnabled: Boolean
         get() = this != OFF

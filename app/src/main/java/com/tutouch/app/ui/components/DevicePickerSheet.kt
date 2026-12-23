@@ -34,13 +34,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SettingsBluetooth
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -82,7 +80,6 @@ fun DevicePickerSheet(
     settings: UserSettings,
     onSelectHost: (BondedHost) -> Unit,
     onDisconnect: () -> Unit,
-    onSendPower: () -> Unit,
     onSelectProfile: (String, HostProfile) -> Unit,
     onRenameHost: (String, String?) -> Unit,
     onRefresh: () -> Unit,
@@ -91,7 +88,6 @@ fun DevicePickerSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val connectedAddress = (connectionState as? ConnectionState.Connected)?.host?.address
-    var powerConfirmHost by remember { mutableStateOf<BondedHost?>(null) }
     var renamingHost by remember { mutableStateOf<BondedHost?>(null) }
     var showPairingHelp by remember { mutableStateOf(false) }
     var discoverableStatus by remember { mutableStateOf<String?>(null) }
@@ -206,7 +202,6 @@ fun DevicePickerSheet(
                                 if (isConnected) onDisconnect() else onSelectHost(host)
                             },
                             onRenameClick = { renamingHost = host },
-                            onPowerClick = { powerConfirmHost = host },
                             onProfileSelected = { profile ->
                                 onSelectProfile(host.address, profile)
                             },
@@ -289,47 +284,6 @@ fun DevicePickerSheet(
                 )
             }
         }
-    }
-
-    powerConfirmHost?.let { host ->
-        AlertDialog(
-            onDismissRequest = { powerConfirmHost = null },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.PowerSettingsNew,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            },
-            title = {
-                Text(text = "Send Power / Sleep?")
-            },
-            text = {
-                Text(
-                    text = "Send the Bluetooth Power signal to ${settings.resolveDisplayName(host)}? This may turn off or put the device to sleep.",
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        powerConfirmHost = null
-                        onSendPower()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) {
-                    Text(text = "Send Power")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { powerConfirmHost = null }) {
-                    Text(text = "Cancel")
-                }
-            },
-        )
     }
 
     renamingHost?.let { host ->
@@ -525,7 +479,6 @@ private fun HostListItem(
     isConnected: Boolean,
     onConnectClick: () -> Unit,
     onRenameClick: () -> Unit,
-    onPowerClick: () -> Unit,
     onProfileSelected: (HostProfile) -> Unit,
 ) {
     val icon = when (profile) {
@@ -617,13 +570,6 @@ private fun HostListItem(
             }
 
             if (isConnected) {
-                IconButton(onClick = onPowerClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.PowerSettingsNew,
-                        contentDescription = "Send Power or Sleep to $displayName",
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                }
                 OutlinedButton(
                     onClick = onConnectClick,
                     modifier = Modifier.height(40.dp),

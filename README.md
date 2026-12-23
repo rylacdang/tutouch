@@ -42,7 +42,7 @@ Using Android's native `BluetoothHidDevice` peripheral profile, your Smart TV, W
 - **Widget 2.0 (Responsive & Customizable Home-Screen Remotes):** Resize freely between a compact **4×1** control bar, a **4×2** volume & media deck, and a full **4×4 Mini Couch Remote** with a circular D-Pad (`↑ ↓ ← →` + `OK`), vertical volume rocker, `Back`, and `Home` — complete with **Match App / Dark / White / Glass Dark / Glass Light** skeuomorphic styles, per-widget TV/PC host pinning, customizable quick buttons, and a live-preview customizer.
 - **Notification Controls & Quick Settings Tile:** Control **Play/Pause**, **Mute**, and **Disconnect** from the notification shade, or connect/disconnect in one tap from Android Quick Settings.
 - **Custom Device Nicknames & Built-In Pairing Help:** Rename raw Bluetooth device names (e.g., `Living Room TV`, `Work Laptop`) across the top pill, notifications, Quick Settings tile, and widgets, and view quick TV/PC pairing steps right inside **Paired devices**.
-- **Optional In-App GitHub Update Checker:** Checks GitHub Releases for newer signed APKs (toggleable in **Settings → About**), displays release notes, and verifies the published `.sha256` checksum before launching Android's installer (with browser fallback).
+- **In-App GitHub Update Checker:** Checks GitHub Releases daily (and manually via **Settings → About → Check for updates**), displays release notes, and verifies the published `.sha256` checksum before launching Android's installer (with browser fallback).
 - **Session Reliability:** Runs in a `connectedDevice` Foreground Service with optional auto-reconnect, keep-screen-awake while connected, and a confirmation-guarded **Power / Sleep** control.
 
 ---
