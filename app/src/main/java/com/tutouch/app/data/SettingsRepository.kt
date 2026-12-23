@@ -43,6 +43,30 @@ enum class AppThemeMode(
     }
 }
 
+enum class VibrationStrength(
+    val id: String,
+    val label: String,
+    val durationMs: Long,
+    val amplitude: Int,
+) {
+    OFF(id = "off", label = "Off", durationMs = 0L, amplitude = 0),
+    LIGHT(id = "light", label = "Light", durationMs = 12L, amplitude = 72),
+    MEDIUM(id = "medium", label = "Medium", durationMs = 22L, amplitude = 152),
+    STRONG(id = "strong", label = "Strong", durationMs = 34L, amplitude = 240);
+
+    val isEnabled: Boolean
+        get() = this != OFF
+
+    companion object {
+        fun fromId(id: String?): VibrationStrength? = entries.firstOrNull { it.id == id }
+
+        fun resolve(storedId: String?, legacyHapticFeedback: Boolean?): VibrationStrength {
+            fromId(storedId)?.let { return it }
+            return if (legacyHapticFeedback == false) OFF else LIGHT
+        }
+    }
+}
+
 data class UserSettings(
     val lastHostAddress: String? = null,
     val lastHostName: String? = null,
@@ -53,7 +77,8 @@ data class UserSettings(
     val scrollSensitivity: Float = 1.0f,
     val gyroSensitivity: Float = 1.5f,
     val autoReconnect: Boolean = true,
-    val hapticFeedback: Boolean = true,
+    val vibrationStrength: VibrationStrength = VibrationStrength.LIGHT,
+    val buttonClickSound: Boolean = false,
     val hardwareVolumeKeys: Boolean = true,
     val keepScreenAwake: Boolean = true,
     val reverseScroll: Boolean = false,
@@ -64,6 +89,9 @@ data class UserSettings(
     val quickShortcuts: List<QuickShortcut> = QuickShortcut.DEFAULT_SLOTS,
     val themeMode: AppThemeMode = AppThemeMode.DARK,
 ) {
+    val hapticFeedback: Boolean
+        get() = vibrationStrength.isEnabled
+
     fun resolveProfile(host: BondedHost?): HostProfile {
         if (host == null) return defaultProfile
         val normalizedMac = host.address.uppercase()
@@ -130,7 +158,11 @@ class SettingsRepository(
             scrollSensitivity = (prefs[KEY_SCROLL_SENSITIVITY] ?: 1.0f).coerceIn(0.5f, 3.0f),
             gyroSensitivity = (prefs[KEY_GYRO_SENSITIVITY] ?: 1.5f).coerceIn(0.5f, 4.0f),
             autoReconnect = prefs[KEY_AUTO_RECONNECT] ?: true,
-            hapticFeedback = prefs[KEY_HAPTIC_FEEDBACK] ?: true,
+            vibrationStrength = VibrationStrength.resolve(
+                storedId = prefs[KEY_VIBRATION_STRENGTH],
+                legacyHapticFeedback = prefs[KEY_HAPTIC_FEEDBACK],
+            ),
+            buttonClickSound = prefs[KEY_BUTTON_CLICK_SOUND] ?: false,
             hardwareVolumeKeys = prefs[KEY_HARDWARE_VOLUME_KEYS] ?: true,
             keepScreenAwake = prefs[KEY_KEEP_SCREEN_AWAKE] ?: true,
             reverseScroll = prefs[KEY_REVERSE_SCROLL] ?: false,
@@ -194,9 +226,16 @@ class SettingsRepository(
         }
     }
 
-    suspend fun setHapticFeedback(enabled: Boolean) {
+    suspend fun setVibrationStrength(strength: VibrationStrength) {
         dataStore.edit { prefs ->
-            prefs[KEY_HAPTIC_FEEDBACK] = enabled
+            prefs[KEY_VIBRATION_STRENGTH] = strength.id
+            prefs[KEY_HAPTIC_FEEDBACK] = strength.isEnabled
+        }
+    }
+
+    suspend fun setButtonClickSound(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_BUTTON_CLICK_SOUND] = enabled
         }
     }
 
@@ -274,6 +313,8 @@ class SettingsRepository(
         private val KEY_GYRO_SENSITIVITY = floatPreferencesKey("gyro_sensitivity")
         private val KEY_AUTO_RECONNECT = booleanPreferencesKey("auto_reconnect")
         private val KEY_HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
+        private val KEY_VIBRATION_STRENGTH = stringPreferencesKey("vibration_strength")
+        private val KEY_BUTTON_CLICK_SOUND = booleanPreferencesKey("button_click_sound")
         private val KEY_HARDWARE_VOLUME_KEYS = booleanPreferencesKey("hardware_volume_keys")
         private val KEY_KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
         private val KEY_REVERSE_SCROLL = booleanPreferencesKey("reverse_scroll")

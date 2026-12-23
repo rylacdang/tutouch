@@ -75,12 +75,10 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,6 +101,7 @@ import com.tutouch.app.ui.components.SkeuoActionButton
 import com.tutouch.app.ui.components.SkeuoRecessedContainer
 import com.tutouch.app.ui.components.TactileHoldKey
 import com.tutouch.app.ui.components.TactileMomentaryKey
+import com.tutouch.app.ui.feedback.LocalTactileFeedback
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -129,7 +128,6 @@ fun ControllerScreen(
     isDragLocked: Boolean,
     hasGyroscope: Boolean,
     isAirMouseActive: Boolean,
-    hapticsEnabled: Boolean,
     onModeChange: (ControllerMode) -> Unit,
     onOpenKeyboard: () -> Unit,
     onTriggerHostPower: () -> Unit,
@@ -149,7 +147,7 @@ fun ControllerScreen(
     onToggleAirMouse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val tactile = LocalTactileFeedback.current
     val presenterVisible = showPresenterMode ||
         activeProfile == HostProfile.DESKTOP ||
         mode == ControllerMode.PRESENTER
@@ -167,9 +165,7 @@ fun ControllerScreen(
             mode = mode,
             showPresenter = presenterVisible,
             onModeChange = { next ->
-                if (hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
+                tactile.trigger()
                 onModeChange(next)
             },
         )
@@ -184,19 +180,8 @@ fun ControllerScreen(
                 ControllerMode.DPAD -> {
                     RemoteStage(
                         activeProfile = activeProfile,
-                        hapticsEnabled = hapticsEnabled,
-                        onRequestPower = {
-                            if (hapticsEnabled) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            showPowerConfirmDialog = true
-                        },
-                        onOpenKeyboard = {
-                            if (hapticsEnabled) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onOpenKeyboard()
-                        },
+                        onRequestPower = { showPowerConfirmDialog = true },
+                        onOpenKeyboard = onOpenKeyboard,
                         onActionDown = onActionDown,
                         onActionUp = onActionUp,
                         onTapAction = onTapAction,
@@ -213,13 +198,7 @@ fun ControllerScreen(
                         isDragLocked = isDragLocked,
                         hasGyroscope = hasGyroscope,
                         isAirMouseActive = isAirMouseActive,
-                        hapticsEnabled = hapticsEnabled,
-                        onOpenKeyboard = {
-                            if (hapticsEnabled) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onOpenKeyboard()
-                        },
+                        onOpenKeyboard = onOpenKeyboard,
                         onActionDown = onActionDown,
                         onActionUp = onActionUp,
                         onTapAction = onTapAction,
@@ -231,16 +210,12 @@ fun ControllerScreen(
                         onMouseClick = onMouseClick,
                         onMouseButtonChange = onMouseButtonChange,
                         onToggleDragLock = {
-                            if (hapticsEnabled) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
+                            tactile.trigger()
                             onToggleDragLock()
                         },
                         onSetAirMouseActive = onSetAirMouseActive,
                         onToggleAirMouse = {
-                            if (hapticsEnabled) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
+                            tactile.trigger()
                             onToggleAirMouse()
                         },
                     )
@@ -251,13 +226,7 @@ fun ControllerScreen(
                         activeProfile = activeProfile,
                         hasGyroscope = hasGyroscope,
                         isAirMouseActive = isAirMouseActive,
-                        hapticsEnabled = hapticsEnabled,
-                        onOpenKeyboard = {
-                            if (hapticsEnabled) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onOpenKeyboard()
-                        },
+                        onOpenKeyboard = onOpenKeyboard,
                         onActionDown = onActionDown,
                         onActionUp = onActionUp,
                         onTapAction = onTapAction,
@@ -450,7 +419,6 @@ private fun ModeSegmentButton(
 @Composable
 private fun RemoteStage(
     activeProfile: HostProfile,
-    hapticsEnabled: Boolean,
     onRequestPower: () -> Unit,
     onOpenKeyboard: () -> Unit,
     onActionDown: (RemoteAction) -> Unit,
@@ -495,7 +463,6 @@ private fun RemoteStage(
                 label = sourceLabel,
                 icon = Icons.AutoMirrored.Rounded.Input,
                 circleSize = topCircleSize,
-                hapticsEnabled = hapticsEnabled,
                 onDown = { onActionDown(RemoteAction.SOURCE) },
                 onUp = { onActionUp(RemoteAction.SOURCE) },
                 onTap = { onTapAction(RemoteAction.SOURCE) },
@@ -505,7 +472,6 @@ private fun RemoteStage(
                 label = homeLabel,
                 icon = Icons.Rounded.Home,
                 circleSize = topCircleSize,
-                hapticsEnabled = hapticsEnabled,
                 bevelTopColor = hw.sandTop,
                 bevelBottomColor = hw.sandBottom,
                 pressedTopColor = hw.sandPressedTop,
@@ -522,7 +488,6 @@ private fun RemoteStage(
                 label = "Menu",
                 icon = Icons.Rounded.Menu,
                 circleSize = topCircleSize,
-                hapticsEnabled = hapticsEnabled,
                 onDown = { onActionDown(RemoteAction.MENU) },
                 onUp = { onActionUp(RemoteAction.MENU) },
                 onTap = { onTapAction(RemoteAction.MENU) },
@@ -539,7 +504,6 @@ private fun RemoteStage(
         ) {
             SculptedDPadWheel(
                 isCompact = isCompactHeight,
-                hapticsEnabled = hapticsEnabled,
                 onActionDown = onActionDown,
                 onActionUp = onActionUp,
                 onTapAction = onTapAction,
@@ -565,7 +529,6 @@ private fun RemoteStage(
             ) {
                 VerticalVolumeRocker(
                     isCompact = isCompactHeight,
-                    hapticsEnabled = hapticsEnabled,
                     onActionDown = onActionDown,
                     onActionUp = onActionUp,
                     onTapAction = onTapAction,
@@ -584,7 +547,6 @@ private fun RemoteStage(
                     label = "Mute",
                     icon = Icons.AutoMirrored.Rounded.VolumeOff,
                     isCompact = isCompactHeight,
-                    hapticsEnabled = hapticsEnabled,
                     onDown = { onActionDown(RemoteAction.MUTE) },
                     onUp = { onActionUp(RemoteAction.MUTE) },
                     onTap = { onTapAction(RemoteAction.MUTE) },
@@ -593,7 +555,6 @@ private fun RemoteStage(
                     label = "Back",
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
                     isCompact = isCompactHeight,
-                    hapticsEnabled = hapticsEnabled,
                     onDown = { onActionDown(RemoteAction.BACK) },
                     onUp = { onActionUp(RemoteAction.BACK) },
                     onTap = { onTapAction(RemoteAction.BACK) },
@@ -602,7 +563,6 @@ private fun RemoteStage(
                     label = "Search",
                     icon = Icons.Rounded.Search,
                     isCompact = isCompactHeight,
-                    hapticsEnabled = hapticsEnabled,
                     onDown = { onActionDown(RemoteAction.SEARCH) },
                     onUp = { onActionUp(RemoteAction.SEARCH) },
                     onTap = { onTapAction(RemoteAction.SEARCH) },
@@ -618,7 +578,6 @@ private fun RemoteStage(
             ) {
                 VerticalMediaRocker(
                     isCompact = isCompactHeight,
-                    hapticsEnabled = hapticsEnabled,
                     onActionDown = onActionDown,
                     onActionUp = onActionUp,
                     onTapAction = onTapAction,
@@ -720,7 +679,6 @@ private fun RemoteLabeledCircleHoldKey(
     label: String,
     icon: ImageVector,
     circleSize: androidx.compose.ui.unit.Dp,
-    hapticsEnabled: Boolean,
     onDown: () -> Unit,
     onUp: () -> Unit,
     onTap: () -> Unit,
@@ -739,7 +697,6 @@ private fun RemoteLabeledCircleHoldKey(
         TactileHoldKey(
             contentDescriptionText = label,
             shape = CircleShape,
-            hapticsEnabled = hapticsEnabled,
             repeatable = false,
             useBevel = true,
             bevelTopColor = bevelTopColor,
@@ -774,7 +731,6 @@ private fun RemoteCenterCompactCircleKey(
     label: String,
     icon: ImageVector,
     isCompact: Boolean,
-    hapticsEnabled: Boolean,
     onDown: () -> Unit,
     onUp: () -> Unit,
     onTap: () -> Unit,
@@ -787,7 +743,6 @@ private fun RemoteCenterCompactCircleKey(
         TactileHoldKey(
             contentDescriptionText = label,
             shape = CircleShape,
-            hapticsEnabled = hapticsEnabled,
             repeatable = false,
             useBevel = true,
             shadowElevation = 5.dp,
@@ -816,7 +771,6 @@ private fun RemoteCenterCompactCircleKey(
 @Composable
 private fun SculptedDPadWheel(
     isCompact: Boolean,
-    hapticsEnabled: Boolean,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
     onTapAction: (RemoteAction) -> Unit,
@@ -824,10 +778,10 @@ private fun SculptedDPadWheel(
     val hw = TuTouchTokens.colors
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
     val primaryColor = MaterialTheme.colorScheme.primary
-    val haptics = LocalHapticFeedback.current
+    val tactile = LocalTactileFeedback.current
     val scope = rememberCoroutineScope()
 
-    val latestHaptics by rememberUpdatedState(hapticsEnabled)
+    val latestTactile by rememberUpdatedState(tactile)
     val latestOnTap by rememberUpdatedState(onTapAction)
 
     var pressedDirection by remember { mutableStateOf<RemoteAction?>(null) }
@@ -975,9 +929,7 @@ private fun SculptedDPadWheel(
 
                         down.consume()
                         pressedDirection = direction
-                        if (latestHaptics) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
+                        latestTactile.trigger()
 
                         val repeatJob = scope.launch {
                             latestOnTap(direction)
@@ -1117,7 +1069,6 @@ private fun SculptedDPadWheel(
                 TactileHoldKey(
                     contentDescriptionText = "Confirm OK",
                     shape = CircleShape,
-                    hapticsEnabled = hapticsEnabled,
                     repeatable = false,
                     useBevel = true,
                     bevelTopColor = hw.vermilionTop,
@@ -1146,7 +1097,6 @@ private fun SculptedDPadWheel(
 @Composable
 private fun VerticalVolumeRocker(
     isCompact: Boolean,
-    hapticsEnabled: Boolean,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
     onTapAction: (RemoteAction) -> Unit,
@@ -1193,7 +1143,6 @@ private fun VerticalVolumeRocker(
                 containerColor = Color.Transparent,
                 pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
                 border = null,
-                hapticsEnabled = hapticsEnabled,
                 repeatable = true,
                 onDown = { onActionDown(RemoteAction.VOLUME_UP) },
                 onUp = { onActionUp(RemoteAction.VOLUME_UP) },
@@ -1226,7 +1175,6 @@ private fun VerticalVolumeRocker(
                 containerColor = Color.Transparent,
                 pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
                 border = null,
-                hapticsEnabled = hapticsEnabled,
                 repeatable = true,
                 onDown = { onActionDown(RemoteAction.VOLUME_DOWN) },
                 onUp = { onActionUp(RemoteAction.VOLUME_DOWN) },
@@ -1249,7 +1197,6 @@ private fun VerticalVolumeRocker(
 @Composable
 private fun VerticalMediaRocker(
     isCompact: Boolean,
-    hapticsEnabled: Boolean,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
     onTapAction: (RemoteAction) -> Unit,
@@ -1303,7 +1250,6 @@ private fun VerticalMediaRocker(
                     containerColor = Color.Transparent,
                     pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
                     border = null,
-                    hapticsEnabled = hapticsEnabled,
                     repeatable = false,
                     minTouchSize = 40.dp,
                     onDown = { onActionDown(RemoteAction.MEDIA_NEXT) },
@@ -1325,7 +1271,6 @@ private fun VerticalMediaRocker(
                 TactileHoldKey(
                     contentDescriptionText = "Play or pause",
                     shape = CircleShape,
-                    hapticsEnabled = hapticsEnabled,
                     repeatable = false,
                     useBevel = true,
                     bevelTopColor = hw.vermilionTop,
@@ -1354,7 +1299,6 @@ private fun VerticalMediaRocker(
                     containerColor = Color.Transparent,
                     pressedColor = hw.keycapPressedTop.copy(alpha = 0.78f),
                     border = null,
-                    hapticsEnabled = hapticsEnabled,
                     repeatable = false,
                     minTouchSize = 40.dp,
                     onDown = { onActionDown(RemoteAction.MEDIA_PREV) },
@@ -1390,7 +1334,6 @@ private fun VerticalMediaRocker(
 @Composable
 private fun SlimNavigationFooter(
     activeProfile: HostProfile,
-    hapticsEnabled: Boolean,
     onOpenKeyboard: () -> Unit,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
@@ -1408,7 +1351,6 @@ private fun SlimNavigationFooter(
         TactileHoldKey(
             contentDescriptionText = "Back",
             shape = RoundedCornerShape(999.dp),
-            hapticsEnabled = hapticsEnabled,
             repeatable = false,
             useBevel = true,
             shadowElevation = 4.dp,
@@ -1477,7 +1419,6 @@ private fun SlimNavigationFooter(
         TactileHoldKey(
             contentDescriptionText = homeLabel,
             shape = RoundedCornerShape(999.dp),
-            hapticsEnabled = hapticsEnabled,
             repeatable = false,
             useBevel = true,
             shadowElevation = 4.dp,
@@ -1514,7 +1455,6 @@ private fun PresenterStage(
     activeProfile: HostProfile,
     hasGyroscope: Boolean,
     isAirMouseActive: Boolean,
-    hapticsEnabled: Boolean,
     onOpenKeyboard: () -> Unit,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
@@ -1523,14 +1463,6 @@ private fun PresenterStage(
     onMouseButtonChange: (buttonMask: Int, pressed: Boolean) -> Unit,
     onSetAirMouseActive: (Boolean) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-
-    fun triggerClickHaptic() {
-        if (hapticsEnabled) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
-    }
-
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1546,30 +1478,21 @@ private fun PresenterStage(
                 label = "Start (F5)",
                 icon = Icons.Rounded.PlayArrow,
                 iconTint = MaterialTheme.colorScheme.primary,
-                onClick = {
-                    triggerClickHaptic()
-                    onTapKey(HidConstants.KEY_F5, HidConstants.MOD_NONE)
-                },
+                onClick = { onTapKey(HidConstants.KEY_F5, HidConstants.MOD_NONE) },
                 modifier = Modifier.weight(1.1f),
             )
             PresenterUtilityKey(
                 label = "Black (B)",
                 icon = Icons.Rounded.DarkMode,
                 iconTint = MaterialTheme.colorScheme.secondary,
-                onClick = {
-                    triggerClickHaptic()
-                    onTapKey(HidConstants.KEY_A + ('b' - 'a'), HidConstants.MOD_NONE)
-                },
+                onClick = { onTapKey(HidConstants.KEY_A + ('b' - 'a'), HidConstants.MOD_NONE) },
                 modifier = Modifier.weight(1f),
             )
             PresenterUtilityKey(
                 label = "End (Esc)",
                 icon = Icons.Rounded.Close,
                 iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = {
-                    triggerClickHaptic()
-                    onTapKey(HidConstants.KEY_ESCAPE, HidConstants.MOD_NONE)
-                },
+                onClick = { onTapKey(HidConstants.KEY_ESCAPE, HidConstants.MOD_NONE) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -1578,7 +1501,6 @@ private fun PresenterStage(
         TactileHoldKey(
             contentDescriptionText = "Previous slide",
             shape = MaterialTheme.shapes.large,
-            hapticsEnabled = hapticsEnabled,
             repeatable = false,
             useBevel = true,
             shadowElevation = 5.dp,
@@ -1612,7 +1534,6 @@ private fun PresenterStage(
         TactileHoldKey(
             contentDescriptionText = "Next slide",
             shape = MaterialTheme.shapes.large,
-            hapticsEnabled = hapticsEnabled,
             repeatable = false,
             useBevel = true,
             bevelTopColor = hw.vermilionTop,
@@ -1658,7 +1579,6 @@ private fun PresenterStage(
                 TactileMomentaryKey(
                     contentDescriptionText = "Hold to aim pointer with Air Mouse",
                     shape = RoundedCornerShape(999.dp),
-                    hapticsEnabled = hapticsEnabled,
                     highlighted = isAirMouseActive,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                     onPressedChange = onSetAirMouseActive,
@@ -1726,7 +1646,6 @@ private fun PresenterStage(
             TactileMomentaryKey(
                 contentDescriptionText = "Left click",
                 shape = RoundedCornerShape(999.dp),
-                hapticsEnabled = hapticsEnabled,
                 highlighted = false,
                 onPressedChange = { pressed ->
                     onMouseButtonChange(HidConstants.MOUSE_BUTTON_LEFT, pressed)
@@ -1750,7 +1669,6 @@ private fun PresenterStage(
 
         SlimNavigationFooter(
             activeProfile = activeProfile,
-            hapticsEnabled = hapticsEnabled,
             onOpenKeyboard = onOpenKeyboard,
             onActionDown = onActionDown,
             onActionUp = onActionUp,
@@ -1808,7 +1726,6 @@ private fun TrackpadStage(
     isDragLocked: Boolean,
     hasGyroscope: Boolean,
     isAirMouseActive: Boolean,
-    hapticsEnabled: Boolean,
     onOpenKeyboard: () -> Unit,
     onActionDown: (RemoteAction) -> Unit,
     onActionUp: (RemoteAction) -> Unit,
@@ -1825,7 +1742,7 @@ private fun TrackpadStage(
     onToggleAirMouse: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
+    val tactile = LocalTactileFeedback.current
     val tapSlopPx = remember(density) { with(density) { 12.dp.toPx() } }
     val densityScale = density.density.coerceAtLeast(1f)
 
@@ -1833,7 +1750,7 @@ private fun TrackpadStage(
     val latestScrollSens by rememberUpdatedState(scrollSensitivity)
     val latestHorizontalScroll by rememberUpdatedState(horizontalScrollEnabled)
     val latestPointerAccel by rememberUpdatedState(pointerAcceleration)
-    val latestHaptics by rememberUpdatedState(hapticsEnabled)
+    val latestTactile by rememberUpdatedState(tactile)
     val latestOnMove by rememberUpdatedState(onMouseMove)
     val latestOnScroll by rememberUpdatedState(onMouseScroll)
     val latestOnHorizontalScroll by rememberUpdatedState(onMouseHorizontalScroll)
@@ -2076,9 +1993,7 @@ private fun TrackpadStage(
 
                             val elapsedMs = SystemClock.uptimeMillis() - startTimeMs
                             if (elapsedMs <= TAP_MAX_DURATION_MS && totalDistancePx < tapSlopPx) {
-                                if (latestHaptics) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
+                                latestTactile.trigger()
                                 if (maxPointers >= 2) {
                                     latestOnClick(HidConstants.MOUSE_BUTTON_RIGHT)
                                 } else {
@@ -2151,7 +2066,6 @@ private fun TrackpadStage(
             TactileMomentaryKey(
                 contentDescriptionText = "Left click",
                 shape = MaterialTheme.shapes.medium,
-                hapticsEnabled = hapticsEnabled,
                 highlighted = isDragLocked,
                 onPressedChange = { pressed ->
                     onMouseButtonChange(HidConstants.MOUSE_BUTTON_LEFT, pressed)
@@ -2177,7 +2091,6 @@ private fun TrackpadStage(
                 TactileMomentaryKey(
                     contentDescriptionText = "Hold to aim with Air Mouse",
                     shape = RoundedCornerShape(999.dp),
-                    hapticsEnabled = hapticsEnabled,
                     highlighted = isAirMouseActive,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                     onPressedChange = onSetAirMouseActive,
@@ -2214,7 +2127,6 @@ private fun TrackpadStage(
                 TactileMomentaryKey(
                     contentDescriptionText = "Middle click",
                     shape = RoundedCornerShape(999.dp),
-                    hapticsEnabled = hapticsEnabled,
                     highlighted = false,
                     onPressedChange = { pressed ->
                         onMouseButtonChange(HidConstants.MOUSE_BUTTON_MIDDLE, pressed)
@@ -2234,7 +2146,6 @@ private fun TrackpadStage(
             TactileMomentaryKey(
                 contentDescriptionText = "Right click",
                 shape = MaterialTheme.shapes.medium,
-                hapticsEnabled = hapticsEnabled,
                 highlighted = false,
                 onPressedChange = { pressed ->
                     onMouseButtonChange(HidConstants.MOUSE_BUTTON_RIGHT, pressed)
@@ -2259,7 +2170,6 @@ private fun TrackpadStage(
 
         SlimNavigationFooter(
             activeProfile = activeProfile,
-            hapticsEnabled = hapticsEnabled,
             onOpenKeyboard = onOpenKeyboard,
             onActionDown = onActionDown,
             onActionUp = onActionUp,

@@ -74,9 +74,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -97,6 +95,7 @@ import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.KeyCodeMapper
 import com.tutouch.app.hid.QuickShortcut
 import com.tutouch.app.hid.RemoteAction
+import com.tutouch.app.ui.feedback.LocalTactileFeedback
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlinx.coroutines.flow.first
 
@@ -114,7 +113,6 @@ private data class InputFeedback(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KeyboardSheet(
-    hapticsEnabled: Boolean,
     quickShortcuts: List<QuickShortcut>,
     onTapKey: (keyCode: Int, modifiers: Int) -> Unit,
     onTapRemoteAction: (RemoteAction) -> Unit,
@@ -123,7 +121,7 @@ fun KeyboardSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
+    val tactile = LocalTactileFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
@@ -136,11 +134,9 @@ fun KeyboardSheet(
     }
     var sheetOpenedOnce by remember { mutableStateOf(false) }
 
-    val triggerHaptic = remember(haptics, hapticsEnabled) {
+    val triggerTactile = remember(tactile) {
         {
-            if (hapticsEnabled) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            }
+            tactile.trigger()
         }
     }
 
@@ -193,9 +189,8 @@ fun KeyboardSheet(
         }
     }
 
-    val startVoiceDictation = remember<() -> Unit>(context, speechLauncher, triggerHaptic) {
+    val startVoiceDictation = remember<() -> Unit>(context, speechLauncher) {
         {
-            triggerHaptic()
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -223,9 +218,8 @@ fun KeyboardSheet(
         }
     }
 
-    val pastePhoneClipboard = remember<() -> Unit>(context, triggerHaptic, onSendTextBatch) {
+    val pastePhoneClipboard = remember<() -> Unit>(context, onSendTextBatch) {
         {
-            triggerHaptic()
             val clipboardManager = context.getSystemService(ClipboardManager::class.java)
             val rawText = clipboardManager
                 ?.primaryClip
@@ -328,7 +322,7 @@ fun KeyboardSheet(
                 mode = mode,
                 onSelectMode = { next ->
                     if (mode != next) {
-                        triggerHaptic()
+                        triggerTactile()
                         mode = next
                     }
                 },
@@ -380,7 +374,7 @@ fun KeyboardSheet(
                         ),
                         keyboardActions = KeyboardActions(
                             onSend = {
-                                triggerHaptic()
+                                triggerTactile()
                                 onTapKey(HidConstants.KEY_ENTER, HidConstants.MOD_NONE)
                                 lastSentPreview = "Enter"
                             },
@@ -414,7 +408,7 @@ fun KeyboardSheet(
                         keyboardActions = KeyboardActions(
                             onSend = {
                                 if (batchText.isNotEmpty()) {
-                                    triggerHaptic()
+                                    triggerTactile()
                                     onSendTextBatch(batchText + "\n")
                                     batchText = ""
                                 }
@@ -451,7 +445,7 @@ fun KeyboardSheet(
                     ) {
                         OutlinedButton(
                             onClick = {
-                                triggerHaptic()
+                                triggerTactile()
                                 batchText = ""
                             },
                             enabled = batchText.isNotEmpty(),
@@ -467,7 +461,7 @@ fun KeyboardSheet(
                         FilledTonalButton(
                             onClick = {
                                 if (batchText.isNotEmpty()) {
-                                    triggerHaptic()
+                                    triggerTactile()
                                     onSendTextBatch(batchText)
                                     batchText = ""
                                 }
@@ -483,7 +477,7 @@ fun KeyboardSheet(
                         Button(
                             onClick = {
                                 if (batchText.isNotEmpty()) {
-                                    triggerHaptic()
+                                    triggerTactile()
                                     onSendTextBatch(batchText + "\n")
                                     batchText = ""
                                 }
@@ -510,19 +504,16 @@ fun KeyboardSheet(
                     NumpadGrid(
                         lastSentPreview = lastSentPreview,
                         onDigitClick = { digit ->
-                            triggerHaptic()
                             KeyCodeMapper.mapDigit(digit)?.let { code ->
                                 onTapKey(code, HidConstants.MOD_NONE)
                                 lastSentPreview = digit.toString()
                             }
                         },
                         onBackspaceClick = {
-                            triggerHaptic()
                             onTapKey(HidConstants.KEY_BACKSPACE, HidConstants.MOD_NONE)
                             lastSentPreview = "Backspace"
                         },
                         onEnterClick = {
-                            triggerHaptic()
                             onTapKey(HidConstants.KEY_ENTER, HidConstants.MOD_NONE)
                             lastSentPreview = "Enter"
                         },
@@ -530,28 +521,14 @@ fun KeyboardSheet(
                 }
             }
 
-    val handleTapKey = remember(triggerHaptic, onTapKey) {
-        { keyCode: Int, mods: Int ->
-            triggerHaptic()
-            onTapKey(keyCode, mods)
-        }
-    }
-
-    val handleTapRemoteAction = remember(triggerHaptic, onTapRemoteAction) {
-        { action: RemoteAction ->
-            triggerHaptic()
-            onTapRemoteAction(action)
-        }
-    }
-
-    if (mode != KeyboardEntryMode.NUMPAD) {
+            if (mode != KeyboardEntryMode.NUMPAD) {
                 KeyboardQuickKeysDeck(
                     quickShortcuts = quickShortcuts,
                     inputFeedback = inputFeedback,
                     onStartVoiceDictation = startVoiceDictation,
                     onPastePhoneClipboard = pastePhoneClipboard,
-                    onTapKey = handleTapKey,
-                    onTapRemoteAction = handleTapRemoteAction,
+                    onTapKey = onTapKey,
+                    onTapRemoteAction = onTapRemoteAction,
                 )
             }
         }

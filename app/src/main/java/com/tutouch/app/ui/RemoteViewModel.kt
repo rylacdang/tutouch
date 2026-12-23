@@ -15,6 +15,7 @@ import com.tutouch.app.data.AppThemeMode
 import com.tutouch.app.data.ControllerMode
 import com.tutouch.app.data.SettingsRepository
 import com.tutouch.app.data.UserSettings
+import com.tutouch.app.data.VibrationStrength
 import com.tutouch.app.hid.HidConstants
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.KeyCodeMapper
@@ -253,9 +254,15 @@ class RemoteViewModel(
         }
     }
 
-    fun setHapticFeedback(enabled: Boolean) {
+    fun setVibrationStrength(strength: VibrationStrength) {
         viewModelScope.launch {
-            settingsRepository.setHapticFeedback(enabled)
+            settingsRepository.setVibrationStrength(strength)
+        }
+    }
+
+    fun setButtonClickSound(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setButtonClickSound(enabled)
         }
     }
 

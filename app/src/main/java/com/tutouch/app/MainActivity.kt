@@ -43,6 +43,7 @@ import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
 import com.tutouch.app.ui.components.KeyboardSheet
 import com.tutouch.app.ui.components.PermissionGate
+import com.tutouch.app.ui.feedback.ProvideTactileFeedback
 import com.tutouch.app.ui.screens.ControllerScreen
 import com.tutouch.app.ui.screens.SettingsScreen
 import com.tutouch.app.ui.theme.TuTouchTheme
@@ -69,11 +70,16 @@ class MainActivity : ComponentActivity() {
             }
 
             TuTouchTheme(themeMode = themeMode) {
-                TuTouchAppShell(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onKeepScreenAwakeChange = ::setKeepScreenAwake,
-                )
+                ProvideTactileFeedback(
+                    strength = uiState.settings.vibrationStrength,
+                    clickSoundEnabled = uiState.settings.buttonClickSound,
+                ) {
+                    TuTouchAppShell(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onKeepScreenAwakeChange = ::setKeepScreenAwake,
+                    )
+                }
             }
         }
     }
@@ -232,7 +238,8 @@ private fun TuTouchAppShell(
                         onShowPresenterModeChange = viewModel::setShowPresenterMode,
                         onQuickShortcutSlotChange = viewModel::setQuickShortcutSlot,
                         onResetQuickShortcuts = viewModel::resetQuickShortcuts,
-                        onHapticFeedbackChange = viewModel::setHapticFeedback,
+                        onVibrationStrengthChange = viewModel::setVibrationStrength,
+                        onButtonClickSoundChange = viewModel::setButtonClickSound,
                         onBack = { isSettingsOpen = false },
                     )
                 } else {
@@ -269,7 +276,6 @@ private fun TuTouchAppShell(
                             isDragLocked = uiState.isDragLocked,
                             hasGyroscope = uiState.hasGyroscope,
                             isAirMouseActive = uiState.isAirMouseActive,
-                            hapticsEnabled = uiState.settings.hapticFeedback,
                             onModeChange = viewModel::selectControllerMode,
                             onOpenKeyboard = {
                                 viewModel.releaseAllInputs()
@@ -298,7 +304,6 @@ private fun TuTouchAppShell(
 
             if (isKeyboardOpen) {
                 KeyboardSheet(
-                    hapticsEnabled = uiState.settings.hapticFeedback,
                     quickShortcuts = uiState.settings.quickShortcuts,
                     onTapKey = viewModel::tapKeyCode,
                     onTapRemoteAction = viewModel::tapRemoteAction,

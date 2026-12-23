@@ -30,15 +30,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tutouch.app.ui.feedback.LocalTactileFeedback
 import com.tutouch.app.ui.theme.TuTouchTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -54,7 +53,6 @@ import kotlinx.coroutines.launch
 fun TactileHoldKey(
     contentDescriptionText: String,
     shape: Shape,
-    hapticsEnabled: Boolean,
     repeatable: Boolean,
     onDown: () -> Unit,
     onUp: () -> Unit,
@@ -75,7 +73,7 @@ fun TactileHoldKey(
 ) {
     val hw = TuTouchTokens.colors
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
-    val haptics = LocalHapticFeedback.current
+    val tactile = LocalTactileFeedback.current
     val scope = rememberCoroutineScope()
     var isPressed by remember { mutableStateOf(false) }
 
@@ -85,7 +83,7 @@ fun TactileHoldKey(
         label = "KeyPressScale",
     )
 
-    val latestHaptics by rememberUpdatedState(hapticsEnabled)
+    val latestTactile by rememberUpdatedState(tactile)
     val latestRepeatable by rememberUpdatedState(repeatable)
     val latestOnDown by rememberUpdatedState(onDown)
     val latestOnUp by rememberUpdatedState(onUp)
@@ -147,9 +145,7 @@ fun TactileHoldKey(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     isPressed = true
-                    if (latestHaptics) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    latestTactile.trigger()
 
                     val repeatJob = if (latestRepeatable) {
                         scope.launch {
@@ -191,7 +187,6 @@ fun TactileHoldKey(
 fun TactileMomentaryKey(
     contentDescriptionText: String,
     shape: Shape,
-    hapticsEnabled: Boolean,
     highlighted: Boolean,
     onPressedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -205,7 +200,7 @@ fun TactileMomentaryKey(
 ) {
     val hw = TuTouchTokens.colors
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
-    val haptics = LocalHapticFeedback.current
+    val tactile = LocalTactileFeedback.current
     var isPressed by remember { mutableStateOf(false) }
 
     val scaleState = animateFloatAsState(
@@ -214,7 +209,7 @@ fun TactileMomentaryKey(
         label = "MomentaryScale",
     )
 
-    val latestHaptics by rememberUpdatedState(hapticsEnabled)
+    val latestTactile by rememberUpdatedState(tactile)
     val latestOnPressedChange by rememberUpdatedState(onPressedChange)
     val isActive = isPressed || highlighted
 
@@ -279,9 +274,7 @@ fun TactileMomentaryKey(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     isPressed = true
-                    if (latestHaptics) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    latestTactile.trigger()
                     latestOnPressedChange(true)
                     try {
                         waitForUpOrCancellation()
@@ -352,9 +345,11 @@ fun SkeuoActionButton(
     borderBottomColor: Color = MaterialTheme.colorScheme.outlineVariant,
     shadowElevation: Dp = 4.dp,
     enabled: Boolean = true,
+    tactileFeedback: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val hw = TuTouchTokens.colors
+    val tactile = LocalTactileFeedback.current
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -389,7 +384,15 @@ fun SkeuoActionButton(
                 role = Role.Button
                 contentDescription = contentDescriptionText
             }
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(
+                enabled = enabled,
+                onClick = {
+                    if (tactileFeedback) {
+                        tactile.trigger()
+                    }
+                    onClick()
+                },
+            ),
         contentAlignment = Alignment.Center,
         content = content,
     )

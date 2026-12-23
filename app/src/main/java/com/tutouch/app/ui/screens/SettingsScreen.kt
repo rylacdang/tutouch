@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -61,9 +62,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -73,10 +72,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tutouch.app.data.AppThemeMode
 import com.tutouch.app.data.UserSettings
+import com.tutouch.app.data.VibrationStrength
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.hid.QuickShortcut
 import com.tutouch.app.ui.components.SkeuoActionButton
 import com.tutouch.app.ui.components.SkeuoRecessedContainer
+import com.tutouch.app.ui.feedback.LocalTactileFeedback
 import com.tutouch.app.ui.theme.TuTouchTokens
 import java.util.Locale
 
@@ -100,12 +101,13 @@ fun SettingsScreen(
     onShowPresenterModeChange: (Boolean) -> Unit,
     onQuickShortcutSlotChange: (Int, QuickShortcut) -> Unit,
     onResetQuickShortcuts: () -> Unit,
-    onHapticFeedbackChange: (Boolean) -> Unit,
+    onVibrationStrengthChange: (VibrationStrength) -> Unit,
+    onButtonClickSoundChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
+    val tactile = LocalTactileFeedback.current
     val appVersionName = remember(context) { readAppVersionName(context) }
     var editingShortcutSlot by remember { mutableStateOf<Int?>(null) }
 
@@ -159,9 +161,7 @@ fun SettingsScreen(
                 ThemeModeRocker(
                     selectedMode = settings.themeMode,
                     onSelect = { next ->
-                        if (settings.hapticFeedback) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
+                        tactile.trigger()
                         onThemeModeChange(next)
                     },
                 )
@@ -291,11 +291,24 @@ fun SettingsScreen(
                     onCheckedChange = onShowPresenterModeChange,
                 )
                 CardRowDivider()
+                VibrationStrengthRow(
+                    selectedStrength = settings.vibrationStrength,
+                    onSelect = { next ->
+                        tactile.trigger(strengthOverride = next)
+                        onVibrationStrengthChange(next)
+                    },
+                )
+                CardRowDivider()
                 ToggleRow(
-                    title = "Haptic feedback",
-                    subtitle = "Tactile pulse on key presses, taps, and clicks.",
-                    checked = settings.hapticFeedback,
-                    onCheckedChange = onHapticFeedbackChange,
+                    title = "Button click sound",
+                    subtitle = "Play a soft click sound when pressing remote keys.",
+                    checked = settings.buttonClickSound,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            tactile.playClickSound()
+                        }
+                        onButtonClickSoundChange(enabled)
+                    },
                 )
             }
 
@@ -718,6 +731,113 @@ private fun ThemeOptionSegment(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun VibrationStrengthRow(
+    selectedStrength: VibrationStrength,
+    onSelect: (VibrationStrength) -> Unit,
+) {
+    val hw = TuTouchTokens.colors
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Button vibration",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Vibrate the phone when pressing buttons. Tap a level to test.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        SkeuoRecessedContainer(
+            shape = RoundedCornerShape(999.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                VibrationStrength.entries.forEach { option ->
+                    val isSelected = selectedStrength == option
+                    val pillShape = RoundedCornerShape(999.dp)
+                    val activeModifier = if (isSelected) {
+                        Modifier
+                            .shadow(
+                                elevation = 2.dp,
+                                shape = pillShape,
+                                ambientColor = hw.keycapShadow,
+                                spotColor = hw.keycapShadow,
+                                clip = false,
+                            )
+                            .clip(pillShape)
+                            .drawWithCache {
+                                val fill = Brush.verticalGradient(
+                                    colors = listOf(hw.keycapTop, hw.keycapBottom),
+                                )
+                                onDrawBehind { drawRect(brush = fill) }
+                            }
+                            .border(
+                                BorderStroke(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(hw.keycapRimLight, outlineVariant),
+                                    ),
+                                ),
+                                shape = pillShape,
+                            )
+                    } else {
+                        Modifier.clip(pillShape)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .then(activeModifier)
+                            .semantics {
+                                role = Role.RadioButton
+                                selected = isSelected
+                                contentDescription = "Button vibration ${option.label}"
+                            }
+                            .clickable { onSelect(option) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = option.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) {
+                                if (option == VibrationStrength.OFF) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
