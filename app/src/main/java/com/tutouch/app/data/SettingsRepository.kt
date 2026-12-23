@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tutouch.app.bluetooth.BondedHost
@@ -88,6 +89,9 @@ data class UserSettings(
     val showPresenterMode: Boolean = false,
     val quickShortcuts: List<QuickShortcut> = QuickShortcut.DEFAULT_SLOTS,
     val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val autoCheckUpdates: Boolean = true,
+    val lastUpdateCheckEpochMs: Long = 0L,
+    val skippedUpdateTag: String? = null,
 ) {
     val hapticFeedback: Boolean
         get() = vibrationStrength.isEnabled
@@ -172,6 +176,9 @@ class SettingsRepository(
             showPresenterMode = prefs[KEY_SHOW_PRESENTER_MODE] ?: false,
             quickShortcuts = QuickShortcut.parseSlots(prefs[KEY_QUICK_SHORTCUTS]),
             themeMode = AppThemeMode.fromId(prefs[KEY_THEME_MODE]),
+            autoCheckUpdates = prefs[KEY_AUTO_CHECK_UPDATES] ?: true,
+            lastUpdateCheckEpochMs = prefs[KEY_LAST_UPDATE_CHECK_MS] ?: 0L,
+            skippedUpdateTag = prefs[KEY_SKIPPED_UPDATE_TAG]?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -302,6 +309,28 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AUTO_CHECK_UPDATES] = enabled
+        }
+    }
+
+    suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
+        dataStore.edit { prefs ->
+            prefs[KEY_LAST_UPDATE_CHECK_MS] = epochMs
+        }
+    }
+
+    suspend fun setSkippedUpdateTag(tag: String?) {
+        dataStore.edit { prefs ->
+            if (tag.isNullOrBlank()) {
+                prefs.remove(KEY_SKIPPED_UPDATE_TAG)
+            } else {
+                prefs[KEY_SKIPPED_UPDATE_TAG] = tag
+            }
+        }
+    }
+
     companion object {
         private const val HOST_PROFILE_PREFIX = "host_profile_"
         private const val HOST_MODE_PREFIX = "host_mode_"
@@ -324,5 +353,8 @@ class SettingsRepository(
         private val KEY_SHOW_PRESENTER_MODE = booleanPreferencesKey("show_presenter_mode")
         private val KEY_QUICK_SHORTCUTS = stringPreferencesKey("quick_shortcuts")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        private val KEY_AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        private val KEY_LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        private val KEY_SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
     }
 }

@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -22,12 +24,19 @@ import com.tutouch.app.hid.KeyCodeMapper
 import com.tutouch.app.hid.QuickShortcut
 import com.tutouch.app.hid.RemoteAction
 import com.tutouch.app.sensor.GyroAirMouseEngine
+import com.tutouch.app.update.ApkUpdater
+import com.tutouch.app.update.GitHubReleaseChecker
+import com.tutouch.app.update.ReleaseCheckResult
+import com.tutouch.app.update.ReleaseInfo
+import com.tutouch.app.update.SemVerComparator
+import com.tutouch.app.update.UpdateDownloadState
 import com.tutouch.app.widget.TuTouchWidgetProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,6 +52,12 @@ data class RemoteUiState(
     val isDragLocked: Boolean = false,
     val isAirMouseActive: Boolean = false,
     val hasGyroscope: Boolean = false,
+    val installedVersionName: String = "2.1.0",
+    val isCheckingUpdates: Boolean = false,
+    val availableUpdate: ReleaseInfo? = null,
+    val showUpdateDialog: Boolean = false,
+    val updateStatusMessage: String? = null,
+    val updateDownloadState: UpdateDownloadState = UpdateDownloadState.Idle,
 ) {
     val activeHost: BondedHost?
         get() = when (val state = connectionState) {
@@ -63,7 +78,10 @@ class RemoteViewModel(
     private val gyroAirMouseEngine = GyroAirMouseEngine(application)
 
     private val _uiState = MutableStateFlow(
-        RemoteUiState(hasGyroscope = gyroAirMouseEngine.isGyroscopeAvailable),
+        RemoteUiState(
+            hasGyroscope = gyroAirMouseEngine.isGyroscopeAvailable,
+            installedVersionName = readInstalledVersionName(application),
+        ),
     )
     val uiState: StateFlow<RemoteUiState> = _uiState.asStateFlow()
 
@@ -72,6 +90,9 @@ class RemoteViewModel(
     private var isBindRequested = false
     private var serviceStateJob: Job? = null
     private var hasAttemptedAutoReconnect = false
+    private var hasTriggeredLaunchUpdateCheck = false
+    private var updateCheckJob: Job? = null
+    private var updateDownloadJob: Job? = null
     private var userInitiatedDisconnect = false
     private var activeMouseButtons: Int = HidConstants.MOUSE_BUTTON_NONE
     private var syncedModeHostAddress: String? = null
@@ -324,6 +345,136 @@ class RemoteViewModel(
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
             TuTouchWidgetProvider.requestWidgetUpdate(getApplication())
+        }
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoCheckUpdates(enabled)
+        }
+    }
+
+    fun maybeCheckForUpdatesOnLaunch() {
+        if (hasTriggeredLaunchUpdateCheck) return
+        hasTriggeredLaunchUpdateCheck = true
+        viewModelScope.launch {
+            val settings = runCatching {
+                settingsRepository.settingsFlow.first()
+            }.getOrDefault(_uiState.value.settings)
+            if (!settings.autoCheckUpdates) return@launch
+
+            val now = System.currentTimeMillis()
+            if (now - settings.lastUpdateCheckEpochMs < AUTO_UPDATE_CHECK_INTERVAL_MS) {
+                return@launch
+            }
+            performUpdateCheck(manual = false, skippedTag = settings.skippedUpdateTag)
+        }
+    }
+
+    fun checkForUpdatesManually() {
+        if (_uiState.value.isCheckingUpdates) return
+        performUpdateCheck(manual = true, skippedTag = null)
+    }
+
+    fun openAvailableUpdateDialog() {
+        if (_uiState.value.availableUpdate != null) {
+            _uiState.update { it.copy(showUpdateDialog = true) }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _uiState.update { it.copy(showUpdateDialog = false) }
+    }
+
+    fun skipAvailableUpdate() {
+        val tag = _uiState.value.availableUpdate?.tagName ?: return
+        cancelApkDownload()
+        _uiState.update {
+            it.copy(
+                showUpdateDialog = false,
+                updateDownloadState = UpdateDownloadState.Idle,
+            )
+        }
+        viewModelScope.launch {
+            settingsRepository.setSkippedUpdateTag(tag)
+        }
+    }
+
+    fun startApkDownload() {
+        val release = _uiState.value.availableUpdate ?: return
+        updateDownloadJob?.cancel()
+        updateDownloadJob = viewModelScope.launch {
+            ApkUpdater.downloadAndVerify(
+                context = getApplication(),
+                release = release,
+                onState = { state ->
+                    _uiState.update { it.copy(updateDownloadState = state) }
+                },
+            )
+        }
+    }
+
+    fun cancelApkDownload() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        _uiState.update { it.copy(updateDownloadState = UpdateDownloadState.Idle) }
+    }
+
+    private fun performUpdateCheck(manual: Boolean, skippedTag: String?) {
+        updateCheckJob?.cancel()
+        val currentVersion = _uiState.value.installedVersionName
+        updateCheckJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdates = true,
+                    updateStatusMessage = if (manual) "Checking GitHub Releases…" else it.updateStatusMessage,
+                )
+            }
+
+            val result = GitHubReleaseChecker.checkLatestRelease(currentVersion)
+            when (result) {
+                is ReleaseCheckResult.UpdateAvailable -> {
+                    settingsRepository.setLastUpdateCheckEpochMs(System.currentTimeMillis())
+                    val isSkipped = !manual &&
+                        skippedTag != null &&
+                        result.release.tagName.equals(skippedTag, ignoreCase = true)
+                    val tagLabel = SemVerComparator.formatTag(result.release.tagName)
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            availableUpdate = result.release,
+                            showUpdateDialog = manual || !isSkipped,
+                            updateDownloadState = UpdateDownloadState.Idle,
+                            updateStatusMessage = "Update available: $tagLabel",
+                        )
+                    }
+                }
+
+                is ReleaseCheckResult.UpToDate -> {
+                    settingsRepository.setLastUpdateCheckEpochMs(System.currentTimeMillis())
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            availableUpdate = null,
+                            showUpdateDialog = false,
+                            updateStatusMessage = if (manual) {
+                                "You're up to date (${SemVerComparator.formatTag(currentVersion)})."
+                            } else {
+                                it.updateStatusMessage
+                            },
+                        )
+                    }
+                }
+
+                is ReleaseCheckResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            updateStatusMessage = if (manual) result.message else it.updateStatusMessage,
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -613,6 +764,8 @@ class RemoteViewModel(
     }
 
     override fun onCleared() {
+        updateCheckJob?.cancel()
+        updateDownloadJob?.cancel()
         cancelActiveTextBatches()
         cancelActiveZoomJobs()
         gyroAirMouseEngine.stop()
@@ -629,7 +782,21 @@ class RemoteViewModel(
         super.onCleared()
     }
 
+    private fun readInstalledVersionName(context: Context): String = runCatching {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        info.versionName?.takeIf { it.isNotBlank() } ?: "2.1.0"
+    }.getOrDefault("2.1.0")
+
     companion object {
+        private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
         private const val KEY_TAP_HOLD_MS = 28L
         private const val MOUSE_CLICK_HOLD_MS = 32L
         private const val BATCH_KEY_HOLD_MS = 18L

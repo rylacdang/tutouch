@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import com.tutouch.app.ui.components.ConnectionBanner
 import com.tutouch.app.ui.components.DevicePickerSheet
 import com.tutouch.app.ui.components.KeyboardSheet
 import com.tutouch.app.ui.components.PermissionGate
+import com.tutouch.app.ui.components.UpdateAvailableDialog
 import com.tutouch.app.ui.feedback.ProvideTactileFeedback
 import com.tutouch.app.ui.screens.ControllerScreen
 import com.tutouch.app.ui.screens.SettingsScreen
@@ -184,6 +186,10 @@ private fun TuTouchAppShell(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.maybeCheckForUpdatesOnLaunch()
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -240,6 +246,17 @@ private fun TuTouchAppShell(
                         onResetQuickShortcuts = viewModel::resetQuickShortcuts,
                         onVibrationStrengthChange = viewModel::setVibrationStrength,
                         onButtonClickSoundChange = viewModel::setButtonClickSound,
+                        isCheckingUpdates = uiState.isCheckingUpdates,
+                        availableUpdateTag = uiState.availableUpdate?.tagName,
+                        updateStatusMessage = uiState.updateStatusMessage,
+                        onAutoCheckUpdatesChange = viewModel::setAutoCheckUpdates,
+                        onCheckForUpdates = {
+                            if (uiState.availableUpdate != null) {
+                                viewModel.openAvailableUpdateDialog()
+                            } else {
+                                viewModel.checkForUpdatesManually()
+                            }
+                        },
                         onBack = { isSettingsOpen = false },
                     )
                 } else {
@@ -323,6 +340,19 @@ private fun TuTouchAppShell(
                     onSelectProfile = viewModel::setProfileForHost,
                     onRefresh = viewModel::refreshBondedHosts,
                     onDismiss = viewModel::closeDevicePicker,
+                )
+            }
+
+            val availableUpdate = uiState.availableUpdate
+            if (uiState.showUpdateDialog && availableUpdate != null) {
+                UpdateAvailableDialog(
+                    currentVersion = uiState.installedVersionName,
+                    release = availableUpdate,
+                    downloadState = uiState.updateDownloadState,
+                    onStartDownload = viewModel::startApkDownload,
+                    onCancelDownload = viewModel::cancelApkDownload,
+                    onLater = viewModel::dismissUpdateDialog,
+                    onSkipVersion = viewModel::skipAvailableUpdate,
                 )
             }
         }

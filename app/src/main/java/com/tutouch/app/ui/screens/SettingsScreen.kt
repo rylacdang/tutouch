@@ -36,7 +36,9 @@ import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,6 +81,7 @@ import com.tutouch.app.ui.components.SkeuoActionButton
 import com.tutouch.app.ui.components.SkeuoRecessedContainer
 import com.tutouch.app.ui.feedback.LocalTactileFeedback
 import com.tutouch.app.ui.theme.TuTouchTokens
+import com.tutouch.app.update.SemVerComparator
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,6 +106,11 @@ fun SettingsScreen(
     onResetQuickShortcuts: () -> Unit,
     onVibrationStrengthChange: (VibrationStrength) -> Unit,
     onButtonClickSoundChange: (Boolean) -> Unit,
+    isCheckingUpdates: Boolean,
+    availableUpdateTag: String?,
+    updateStatusMessage: String?,
+    onAutoCheckUpdatesChange: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -430,7 +438,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 7. About card
+            // 7. About & Updates card
             SettingsHardwareCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -456,9 +464,92 @@ fun SettingsScreen(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+                CardRowDivider()
+
+                ToggleRow(
+                    title = "Auto-check for updates",
+                    subtitle = "Check GitHub Releases once a day for newer versions.",
+                    checked = settings.autoCheckUpdates,
+                    onCheckedChange = onAutoCheckUpdatesChange,
+                )
+
+                val hw = TuTouchTokens.colors
+                val hasUpdate = !availableUpdateTag.isNullOrBlank()
+                SkeuoActionButton(
+                    contentDescriptionText = if (hasUpdate) {
+                        "View available update"
+                    } else {
+                        "Check for updates on GitHub"
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    topColor = if (hasUpdate) hw.vermilionTop else hw.keycapTop,
+                    bottomColor = if (hasUpdate) hw.vermilionBottom else hw.keycapBottom,
+                    rimColor = if (hasUpdate) hw.vermilionRim else hw.keycapRimLight,
+                    borderBottomColor = if (hasUpdate) hw.vermilionBottom else MaterialTheme.colorScheme.outlineVariant,
+                    shadowElevation = 3.dp,
+                    enabled = !isCheckingUpdates,
+                    onClick = onCheckForUpdates,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .height(48.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        if (isCheckingUpdates) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = if (hasUpdate) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                isCheckingUpdates -> "Checking for updates…"
+                                hasUpdate -> "Update available (${SemVerComparator.formatTag(availableUpdateTag!!)})"
+                                else -> "Check for updates"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (hasUpdate) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                }
+
+                if (!updateStatusMessage.isNullOrBlank()) {
+                    Text(
+                        text = updateStatusMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasUpdate) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+
                 Row(
                     modifier = Modifier
-                        .padding(top = 4.dp)
+                        .padding(top = 8.dp)
                         .defaultMinSize(minHeight = 48.dp)
                         .clip(MaterialTheme.shapes.small)
                         .clickable(
