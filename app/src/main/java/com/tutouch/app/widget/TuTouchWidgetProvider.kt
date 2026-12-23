@@ -295,10 +295,11 @@ class TuTouchWidgetProvider : AppWidgetProvider() {
             val isAnyConnected = state is ConnectionState.Connected
 
             val hostTitle = when {
-                pinnedAddress != null -> config.pinnedHostName ?: pinnedAddress
-                state is ConnectionState.Connected -> state.host.name
-                state is ConnectionState.Connecting -> state.host.name
-                else -> settings.lastHostName ?: context.getString(R.string.app_name)
+                pinnedAddress != null ->
+                    settings.resolveDisplayName(pinnedAddress, config.pinnedHostName) ?: pinnedAddress
+                state is ConnectionState.Connected -> settings.resolveDisplayName(state.host)
+                state is ConnectionState.Connecting -> settings.resolveDisplayName(state.host)
+                else -> settings.resolveLastHostDisplayName() ?: context.getString(R.string.app_name)
             }
             val statusSubtitle = when {
                 isTargetConnected -> context.getString(R.string.widget_status_connected)

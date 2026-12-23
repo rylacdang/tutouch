@@ -23,12 +23,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SettingsBluetooth
@@ -45,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,10 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tutouch.app.bluetooth.BondedHost
 import com.tutouch.app.bluetooth.ConnectionState
+import com.tutouch.app.data.SettingsRepository
 import com.tutouch.app.data.UserSettings
 import com.tutouch.app.hid.HostProfile
 import com.tutouch.app.ui.theme.TuTouchTokens
@@ -75,6 +81,7 @@ fun DevicePickerSheet(
     onDisconnect: () -> Unit,
     onSendPower: () -> Unit,
     onSelectProfile: (String, HostProfile) -> Unit,
+    onRenameHost: (String, String?) -> Unit,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -82,6 +89,7 @@ fun DevicePickerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val connectedAddress = (connectionState as? ConnectionState.Connected)?.host?.address
     var powerConfirmHost by remember { mutableStateOf<BondedHost?>(null) }
+    var renamingHost by remember { mutableStateOf<BondedHost?>(null) }
     var discoverableStatus by remember { mutableStateOf<String?>(null) }
 
     val discoverableLauncher = rememberLauncherForActivityResult(
@@ -175,13 +183,16 @@ fun DevicePickerSheet(
                     ) { host ->
                         val isConnected = host.address.equals(connectedAddress, ignoreCase = true)
                         val resolvedProfile = settings.resolveProfile(host)
+                        val displayName = settings.resolveDisplayName(host)
                         HostListItem(
                             host = host,
+                            displayName = displayName,
                             profile = resolvedProfile,
                             isConnected = isConnected,
                             onConnectClick = {
                                 if (isConnected) onDisconnect() else onSelectHost(host)
                             },
+                            onRenameClick = { renamingHost = host },
                             onPowerClick = { powerConfirmHost = host },
                             onProfileSelected = { profile ->
                                 onSelectProfile(host.address, profile)
@@ -264,7 +275,7 @@ fun DevicePickerSheet(
             },
             text = {
                 Text(
-                    text = "Send the Bluetooth Power signal to ${host.name}? This may turn off or put the device to sleep.",
+                    text = "Send the Bluetooth Power signal to ${settings.resolveDisplayName(host)}? This may turn off or put the device to sleep.",
                 )
             },
             confirmButton = {
@@ -288,14 +299,110 @@ fun DevicePickerSheet(
             },
         )
     }
+
+    renamingHost?.let { host ->
+        val existingNickname = settings.hostNicknames[host.address.uppercase()]
+        RenameHostDialog(
+            rawHostName = host.name,
+            initialNickname = existingNickname ?: host.name,
+            hasCustomNickname = !existingNickname.isNullOrBlank(),
+            onSave = { updated ->
+                val cleaned = updated.trim()
+                val nicknameToStore = if (cleaned.isEmpty() || cleaned == host.name) null else cleaned
+                onRenameHost(host.address, nicknameToStore)
+                renamingHost = null
+            },
+            onReset = {
+                onRenameHost(host.address, null)
+                renamingHost = null
+            },
+            onDismiss = { renamingHost = null },
+        )
+    }
+}
+
+@Composable
+private fun RenameHostDialog(
+    rawHostName: String,
+    initialNickname: String,
+    hasCustomNickname: Boolean,
+    onSave: (String) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember(rawHostName, initialNickname) { mutableStateOf(initialNickname) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        title = {
+            Text(
+                text = "Rename device",
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Set a friendly name shown in TuTouch, notifications, tile, and widgets.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { updated ->
+                        if (updated.length <= SettingsRepository.MAX_NICKNAME_LENGTH) {
+                            draft = updated
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(text = "Nickname") },
+                    placeholder = { Text(text = rawHostName) },
+                    supportingText = {
+                        Text(
+                            text = "Bluetooth name: $rawHostName",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onSave(draft) }),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(draft) }) {
+                Text(text = "Save")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (hasCustomNickname) {
+                    TextButton(onClick = onReset) {
+                        Text(
+                            text = "Reset",
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(text = "Cancel")
+                }
+            }
+        },
+    )
 }
 
 @Composable
 private fun HostListItem(
     host: BondedHost,
+    displayName: String,
     profile: HostProfile,
     isConnected: Boolean,
     onConnectClick: () -> Unit,
+    onRenameClick: () -> Unit,
     onPowerClick: () -> Unit,
     onProfileSelected: (HostProfile) -> Unit,
 ) {
@@ -358,7 +465,7 @@ private fun HostListItem(
                         )
                     }
                     Text(
-                        text = host.name,
+                        text = displayName,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -366,19 +473,32 @@ private fun HostListItem(
                     )
                 }
                 Text(
-                    text = host.address,
+                    text = if (displayName != host.name) {
+                        "${host.name} · ${host.address}"
+                    } else {
+                        host.address
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            IconButton(onClick = onRenameClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Rename $displayName",
+                    modifier = Modifier.size(19.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             if (isConnected) {
                 IconButton(onClick = onPowerClick) {
                     Icon(
                         imageVector = Icons.Rounded.PowerSettingsNew,
-                        contentDescription = "Send Power or Sleep to ${host.name}",
+                        contentDescription = "Send Power or Sleep to $displayName",
                         tint = MaterialTheme.colorScheme.error,
                     )
                 }

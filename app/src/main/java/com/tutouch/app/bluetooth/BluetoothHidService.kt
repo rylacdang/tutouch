@@ -63,11 +63,15 @@ class BluetoothHidService : Service() {
                     latestSettings.notificationMediaControls != settings.notificationMediaControls
                 val lastHostChanged = latestSettings.lastHostName != settings.lastHostName
                 val themeChanged = latestSettings.themeMode != settings.themeMode
+                val nicknamesChanged = latestSettings.hostNicknames != settings.hostNicknames
                 latestSettings = settings
-                if (isForegroundStarted && controlsChanged) {
+                if (isForegroundStarted && (controlsChanged || nicknamesChanged)) {
                     updateNotification(hidManager.connectionState.value)
                 }
-                if (lastHostChanged || themeChanged) {
+                if (nicknamesChanged) {
+                    requestTileRefresh()
+                }
+                if (lastHostChanged || themeChanged || nicknamesChanged) {
                     TuTouchWidgetProvider.requestWidgetUpdate(applicationContext)
                 }
             }
@@ -234,13 +238,13 @@ class BluetoothHidService : Service() {
 
         val (title, contentText, showDisconnect) = when (state) {
             is ConnectionState.Connected -> Triple(
-                "Connected to ${state.host.name}",
+                "Connected to ${latestSettings.resolveDisplayName(state.host)}",
                 "TuTouch Bluetooth HID active",
                 true,
             )
 
             is ConnectionState.Connecting -> Triple(
-                "Connecting to ${state.host.name}",
+                "Connecting to ${latestSettings.resolveDisplayName(state.host)}",
                 "Establishing Bluetooth HID link…",
                 true,
             )

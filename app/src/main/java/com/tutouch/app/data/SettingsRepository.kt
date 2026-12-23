@@ -74,6 +74,7 @@ data class UserSettings(
     val defaultProfile: HostProfile = HostProfile.UNIVERSAL,
     val hostProfiles: Map<String, HostProfile> = emptyMap(),
     val hostModes: Map<String, ControllerMode> = emptyMap(),
+    val hostNicknames: Map<String, String> = emptyMap(),
     val touchpadSensitivity: Float = 1.6f,
     val scrollSensitivity: Float = 1.0f,
     val gyroSensitivity: Float = 1.5f,
@@ -95,6 +96,19 @@ data class UserSettings(
 ) {
     val hapticFeedback: Boolean
         get() = vibrationStrength.isEnabled
+
+    fun resolveDisplayName(host: BondedHost): String =
+        hostNicknames[host.address.uppercase()]?.takeIf { it.isNotBlank() } ?: host.name
+
+    fun resolveDisplayName(address: String?, fallbackName: String?): String? {
+        if (!address.isNullOrBlank()) {
+            hostNicknames[address.uppercase()]?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return fallbackName
+    }
+
+    fun resolveLastHostDisplayName(): String? =
+        resolveDisplayName(lastHostAddress, lastHostName)
 
     fun resolveProfile(host: BondedHost?): HostProfile {
         if (host == null) return defaultProfile
@@ -152,12 +166,25 @@ class SettingsRepository(
             }
         }
 
+        val perHostNicknames = buildMap {
+            prefs.asMap().forEach { (key, value) ->
+                if (key.name.startsWith(HOST_NICKNAME_PREFIX) && value is String) {
+                    val mac = key.name.removePrefix(HOST_NICKNAME_PREFIX)
+                    val trimmed = value.trim()
+                    if (trimmed.isNotEmpty()) {
+                        put(mac, trimmed)
+                    }
+                }
+            }
+        }
+
         UserSettings(
             lastHostAddress = prefs[KEY_LAST_HOST_ADDRESS],
             lastHostName = prefs[KEY_LAST_HOST_NAME],
             defaultProfile = HostProfile.fromId(prefs[KEY_DEFAULT_PROFILE]) ?: HostProfile.UNIVERSAL,
             hostProfiles = perHostProfiles,
             hostModes = perHostModes,
+            hostNicknames = perHostNicknames,
             touchpadSensitivity = (prefs[KEY_TOUCHPAD_SENSITIVITY] ?: 1.6f).coerceIn(0.5f, 4.0f),
             scrollSensitivity = (prefs[KEY_SCROLL_SENSITIVITY] ?: 1.0f).coerceIn(0.5f, 3.0f),
             gyroSensitivity = (prefs[KEY_GYRO_SENSITIVITY] ?: 1.5f).coerceIn(0.5f, 4.0f),
@@ -200,6 +227,18 @@ class SettingsRepository(
         val key = stringPreferencesKey(HOST_MODE_PREFIX + address.uppercase())
         dataStore.edit { prefs ->
             prefs[key] = mode.id
+        }
+    }
+
+    suspend fun setHostNickname(address: String, nickname: String?) {
+        val key = stringPreferencesKey(HOST_NICKNAME_PREFIX + address.uppercase())
+        val cleaned = nickname?.trim()?.take(MAX_NICKNAME_LENGTH).orEmpty()
+        dataStore.edit { prefs ->
+            if (cleaned.isEmpty()) {
+                prefs.remove(key)
+            } else {
+                prefs[key] = cleaned
+            }
         }
     }
 
@@ -334,6 +373,8 @@ class SettingsRepository(
     companion object {
         private const val HOST_PROFILE_PREFIX = "host_profile_"
         private const val HOST_MODE_PREFIX = "host_mode_"
+        private const val HOST_NICKNAME_PREFIX = "host_nickname_"
+        const val MAX_NICKNAME_LENGTH = 40
         private val KEY_LAST_HOST_ADDRESS = stringPreferencesKey("last_host_address")
         private val KEY_LAST_HOST_NAME = stringPreferencesKey("last_host_name")
         private val KEY_DEFAULT_PROFILE = stringPreferencesKey("default_profile")

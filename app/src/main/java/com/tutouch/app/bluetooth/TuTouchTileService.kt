@@ -102,7 +102,7 @@ class TuTouchTileService : TileService() {
             is ConnectionState.Connected -> {
                 tile.state = Tile.STATE_ACTIVE
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = state.host.name
+                    tile.subtitle = settings.resolveDisplayName(state.host)
                 }
             }
 
@@ -116,7 +116,7 @@ class TuTouchTileService : TileService() {
             else -> {
                 tile.state = Tile.STATE_INACTIVE
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = settings.lastHostName ?: "Tap to open"
+                    tile.subtitle = settings.resolveLastHostDisplayName() ?: "Tap to open"
                 }
             }
         }

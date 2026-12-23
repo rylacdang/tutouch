@@ -44,6 +44,7 @@ import com.tutouch.app.ui.theme.TuTouchTokens
 fun ConnectionBanner(
     connectionState: ConnectionState,
     activeProfile: HostProfile,
+    activeHostDisplayName: String?,
     lastHostName: String?,
     onOpenDevicePicker: () -> Unit,
     onReconnect: () -> Unit,
@@ -62,8 +63,8 @@ fun ConnectionBanner(
     }
 
     val hostTitle = when (connectionState) {
-        is ConnectionState.Connected -> connectionState.host.name
-        is ConnectionState.Connecting -> connectionState.host.name
+        is ConnectionState.Connected -> activeHostDisplayName ?: connectionState.host.name
+        is ConnectionState.Connecting -> activeHostDisplayName ?: connectionState.host.name
         ConnectionState.Initializing -> "Starting HID"
         is ConnectionState.Error -> "Connection failed"
         is ConnectionState.Unsupported -> "HID unavailable"
@@ -187,7 +188,7 @@ fun ConnectionBanner(
                     IconButton(onClick = onDisconnect) {
                         Icon(
                             imageVector = Icons.Rounded.LinkOff,
-                            contentDescription = "Disconnect from ${connectionState.host.name}",
+                            contentDescription = "Disconnect from ${activeHostDisplayName ?: connectionState.host.name}",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

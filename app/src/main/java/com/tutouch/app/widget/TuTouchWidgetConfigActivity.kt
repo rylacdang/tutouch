@@ -114,6 +114,7 @@ class TuTouchWidgetConfigActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             var appThemeMode by remember { mutableStateOf(AppThemeMode.DARK) }
             var lastHostName by remember { mutableStateOf<String?>(null) }
+            var hostNicknames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
             var config by remember { mutableStateOf(WidgetConfig()) }
             var isLoaded by remember { mutableStateOf(false) }
 
@@ -124,7 +125,8 @@ class TuTouchWidgetConfigActivity : ComponentActivity() {
                 }.getOrNull()
                 if (settings != null) {
                     appThemeMode = settings.themeMode
-                    lastHostName = settings.lastHostName
+                    lastHostName = settings.resolveLastHostDisplayName()
+                    hostNicknames = settings.hostNicknames
                 }
                 config = runCatching {
                     WidgetConfigStore(appContext).getConfig(appWidgetId)
@@ -146,6 +148,7 @@ class TuTouchWidgetConfigActivity : ComponentActivity() {
                     config = config,
                     appThemeMode = appThemeMode,
                     bondedHosts = bondedHosts,
+                    hostNicknames = hostNicknames,
                     fallbackHostName = lastHostName ?: "Living Room TV",
                     isSaveEnabled = isLoaded,
                     onConfigChange = { config = it },
@@ -215,6 +218,7 @@ private fun WidgetConfigScreen(
     config: WidgetConfig,
     appThemeMode: AppThemeMode,
     bondedHosts: List<BondedHost>,
+    hostNicknames: Map<String, String>,
     fallbackHostName: String,
     isSaveEnabled: Boolean,
     onConfigChange: (WidgetConfig) -> Unit,
@@ -223,7 +227,9 @@ private fun WidgetConfigScreen(
 ) {
     val hw = TuTouchTokens.colors
     var previewTier by remember { mutableStateOf(WidgetSizeTier.STANDARD_4X2) }
-    val previewHostName = config.pinnedHostName ?: fallbackHostName
+    val previewHostName = config.pinnedHostAddress?.let { addr ->
+        hostNicknames[addr.uppercase()]?.takeIf { it.isNotBlank() }
+    } ?: config.pinnedHostName ?: fallbackHostName
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -344,16 +350,18 @@ private fun WidgetConfigScreen(
                     },
                 )
                 bondedHosts.forEach { host ->
+                    val displayName = hostNicknames[host.address.uppercase()]?.takeIf { it.isNotBlank() }
+                        ?: host.name
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     HostOptionRow(
-                        title = host.name,
-                        subtitle = host.address,
+                        title = displayName,
+                        subtitle = if (displayName != host.name) "${host.name} · ${host.address}" else host.address,
                         isSelected = config.pinnedHostAddress.equals(host.address, ignoreCase = true),
                         onClick = {
                             onConfigChange(
                                 config.copy(
                                     pinnedHostAddress = host.address,
-                                    pinnedHostName = host.name,
+                                    pinnedHostName = displayName,
                                 ),
                             )
                         },

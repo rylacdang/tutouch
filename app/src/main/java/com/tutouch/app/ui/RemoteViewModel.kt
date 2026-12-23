@@ -245,6 +245,13 @@ class RemoteViewModel(
         }
     }
 
+    fun setNicknameForHost(address: String, nickname: String?) {
+        viewModelScope.launch {
+            settingsRepository.setHostNickname(address, nickname)
+            TuTouchWidgetProvider.requestWidgetUpdate(getApplication())
+        }
+    }
+
     fun setDefaultProfile(profile: HostProfile) {
         viewModelScope.launch {
             settingsRepository.setDefaultProfile(profile)

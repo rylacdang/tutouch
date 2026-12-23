@@ -266,10 +266,14 @@ private fun TuTouchAppShell(
                             .statusBarsPadding()
                             .navigationBarsPadding(),
                     ) {
+                        val activeHostName = uiState.activeHost?.let {
+                            uiState.settings.resolveDisplayName(it)
+                        }
                         ConnectionBanner(
                             connectionState = uiState.connectionState,
                             activeProfile = uiState.activeProfile,
-                            lastHostName = uiState.settings.lastHostName,
+                            activeHostDisplayName = activeHostName,
+                            lastHostName = uiState.settings.resolveLastHostDisplayName(),
                             onOpenDevicePicker = viewModel::openDevicePicker,
                             onReconnect = viewModel::reconnectLastHost,
                             onDisconnect = viewModel::disconnect,
@@ -284,7 +288,9 @@ private fun TuTouchAppShell(
                             mode = uiState.controllerMode,
                             activeProfile = uiState.activeProfile,
                             isConnected = uiState.isConnected,
-                            connectedHostName = connectedHost?.name,
+                            connectedHostName = connectedHost?.let {
+                                uiState.settings.resolveDisplayName(it)
+                            },
                             showPresenterMode = uiState.settings.showPresenterMode,
                             touchpadSensitivity = uiState.settings.touchpadSensitivity,
                             scrollSensitivity = uiState.settings.scrollSensitivity,
@@ -338,6 +344,7 @@ private fun TuTouchAppShell(
                     onDisconnect = viewModel::disconnect,
                     onSendPower = { viewModel.tapRemoteAction(RemoteAction.POWER) },
                     onSelectProfile = viewModel::setProfileForHost,
+                    onRenameHost = viewModel::setNicknameForHost,
                     onRefresh = viewModel::refreshBondedHosts,
                     onDismiss = viewModel::closeDevicePicker,
                 )
