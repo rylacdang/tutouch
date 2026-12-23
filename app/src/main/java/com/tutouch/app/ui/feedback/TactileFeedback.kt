@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.view.SoundEffectConstants
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -69,7 +68,7 @@ class AndroidTactileFeedback(
 
     override fun playClickSound() {
         runCatching {
-            audioManager?.playSoundEffect(SoundEffectConstants.CLICK)
+            audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK)
         }
     }
 
