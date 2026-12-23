@@ -4,6 +4,21 @@ All notable changes and releases for **TuTouch**.
 
 ---
 
+## [Unreleased]
+
+Tactile feedback, in-app updates, and everyday polish update (`versionCode = 7`) — calibrated real button vibration (`Off | Light | Medium | Strong`) + optional soft click sound, GitHub Releases update checker with SHA-256 verified APK installer, custom per-device nicknames, instant Keyboard sheet opening + mode memory, and a built-in TV/PC pairing guide.
+
+### Added
+- **Calibrated Button Vibration & Optional Click Sound:** Replaced faint default haptics with real `VibratorManager` / `VibrationEffect` pulses selectable across **Off | Light | Medium | Strong** (with live test pulse in Settings) plus an optional **Button click sound** toggle wired consistently across Remote, D-Pad wedges, Touchpad, Slides, and Keyboard.
+- **In-App GitHub Release Update Checker & SHA-256 Verified Updater:** Optionally checks GitHub Releases once a day (and manually via **Settings → About → Check for updates**), displays release notes with **Update Now**, **Open GitHub Releases in browser**, **Later**, and **Skip version**, and verifies the downloaded APK against the published `.sha256` checksum before launching Android's installer.
+- **Custom Device Nicknames:** Rename raw Bluetooth names (such as `[TV] Samsung AU7000 55 TV` → `Living Room TV`) per Bluetooth MAC address directly from **Paired devices**, updating the top device pill, active notification, Quick Settings tile, and home-screen widgets automatically.
+- **Built-In Pairing Help Dialog:** Added a quick **Pairing help (TV & PC)** guide inside **Paired devices** summarizing Samsung Tizen, LG webOS, Android TV, Windows, and macOS pairing steps alongside the 2-minute discoverability flow.
+
+### Changed
+- **Instant Keyboard Sheet Open & Mode Memory:** Remembers your last used Keyboard tab (`Live`, `Batch`, or `Numpad`) and adds an **Auto-open phone keyboard** toggle (off by default) so tapping **Keyboard & Numpad** slides open smoothly without waiting on Android's IME resize animation until you tap a text field.
+
+---
+
 ## [2.1.0] — 2026-12-21
 
 **Widget 2.0** update (`versionCode = 6`) — truly responsive multi-size skeuomorphic home-screen widgets (`4×1` bar, `4×2` quick remote, `4×4` Mini Couch D-Pad remote), Obsidian Dark / Ceramic White / Translucent Glass styles, and a per-widget live-preview customizer with host pinning and custom quick actions.

@@ -53,7 +53,7 @@ data class RemoteUiState(
     val isDragLocked: Boolean = false,
     val isAirMouseActive: Boolean = false,
     val hasGyroscope: Boolean = false,
-    val installedVersionName: String = "2.1.0",
+    val installedVersionName: String = "2.2.0",
     val isCheckingUpdates: Boolean = false,
     val availableUpdate: ReleaseInfo? = null,
     val showUpdateDialog: Boolean = false,
@@ -812,8 +812,8 @@ class RemoteViewModel(
             @Suppress("DEPRECATION")
             context.packageManager.getPackageInfo(context.packageName, 0)
         }
-        info.versionName?.takeIf { it.isNotBlank() } ?: "2.1.0"
-    }.getOrDefault("2.1.0")
+        info.versionName?.takeIf { it.isNotBlank() } ?: "2.2.0"
+    }.getOrDefault("2.2.0")
 
     companion object {
         private const val AUTO_UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L

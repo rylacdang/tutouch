@@ -27,12 +27,12 @@ Using Android's native `BluetoothHidDevice` peripheral profile, your Smart TV, W
 ### Unified Controller Stage
 - **Physical Remote Ergonomics (Zero Bottom Navbar):** Flip the top hardware switch cleanly between **Remote**, **Touchpad**, and **Slides** — **Remote** mirrors a real living-room TV remote with 4 circular top keys (`Power`, `Source`, `Home`, `Menu`), a sculpted circular D-Pad + Vermilion `OK`, vertical **VOL** & **MEDIA** rockers, centered `Mute / Back / Search`, and a clear **Keyboard & Numpad** trigger pill.
 - **Giant Full-Height Trackpad & Gyroscope Air Mouse:** Reclaims ~70% of the screen as a recessed micro-dot glass touchpad with touch-isolated floating **Air Mouse** and **Drag Lock** chips, optional pointer acceleration, tap-to-click, two-finger right-click, vertical & horizontal scroll (`Shift + Wheel`, with reverse-scroll option), pinch-to-zoom (`Ctrl + Scroll`), physical **Left / Aim / Right** paddles, and low-pass filtered gyroscope aiming *(automatically disabled on phones without a physical gyroscope)*.
-- **Obsidian Dark & Ceramic White Themes:** Tactile skeuomorphic hardware styling with a 1-tap **Dark | White** appearance toggle at the top of Settings — tuned for dim living rooms and bright daylight alike.
+- **Obsidian Dark & Ceramic White Themes + Tactile Vibration:** Tactile skeuomorphic hardware styling with a 1-tap **Dark | White** appearance toggle, calibrated **Button vibration (`Off | Light | Medium | Strong`)**, and an optional soft **Button click sound** in Settings.
 - **Presenter Mode (`Slides`):** Full-height presentation clicker with oversized **Next** / **Previous Slide** triggers, **Start (`F5`)**, **Black Screen (`B`)**, **End (`Esc`)**, and **Hold-to-Aim** laser pointer + Click — shown automatically for Desktop hosts (or toggleable for all devices in Settings).
 - **Per-Host Mode Memory:** Defaults TVs to **Remote** and computers to **Touchpad**, while remembering your last used mode per Bluetooth MAC address.
 
 ### Wireless Keyboard, Voice & Numpad
-- **Live & Batch Input:** Type live keystrokes directly to the host, or compose longer passwords and text in **Batch** mode and send them at once.
+- **Live & Batch Input with Instant Open & Mode Memory:** Remembers your last used **Live**, **Batch**, or **Numpad** tab, opens smoothly without auto-popping Android's keyboard unless enabled in Settings, and supports direct keystrokes or batch text send.
 - **Voice-to-TV Dictation:** Tap **Dictate** to speak search queries or messages via Android's native speech recognizer with zero extra microphone permissions.
 - **Big-Button Numpad:** High-contrast oversized `0–9` keypad built for TV channels, PINs, and effortless living-room use.
 - **1-Tap Clipboard Paste & Custom Shortcuts:** Paste text straight from your phone clipboard, and customize 4 quick shortcut keys from a 12-action catalog (`Alt+Tab`, `F11`, `Ctrl+W`, `Win+L`, `Reopen Tab`, `Alt+F4`, `Undo`, `New Tab`, plus YouTube `-10s` / `Play` / `+10s` / `CC`).
@@ -41,6 +41,8 @@ Using Android's native `BluetoothHidDevice` peripheral profile, your Smart TV, W
 - **Hardware Volume Buttons:** Adjust TV or PC volume eyes-free using your phone's physical Volume + / − keys while connected (automatically reverting to phone volume when disconnected or toggled off).
 - **Widget 2.0 (Responsive & Customizable Home-Screen Remotes):** Resize freely between a compact **4×1** control bar, a **4×2** volume & media deck, and a full **4×4 Mini Couch Remote** with a circular D-Pad (`↑ ↓ ← →` + `OK`), vertical volume rocker, `Back`, and `Home` — complete with **Match App / Dark / White / Glass Dark / Glass Light** skeuomorphic styles, per-widget TV/PC host pinning, customizable quick buttons, and a live-preview customizer.
 - **Notification Controls & Quick Settings Tile:** Control **Play/Pause**, **Mute**, and **Disconnect** from the notification shade, or connect/disconnect in one tap from Android Quick Settings.
+- **Custom Device Nicknames & Built-In Pairing Help:** Rename raw Bluetooth device names (e.g., `Living Room TV`, `Work Laptop`) across the top pill, notifications, Quick Settings tile, and widgets, and view quick TV/PC pairing steps right inside **Paired devices**.
+- **Optional In-App GitHub Update Checker:** Checks GitHub Releases for newer signed APKs (toggleable in **Settings → About**), displays release notes, and verifies the published `.sha256` checksum before launching Android's installer (with browser fallback).
 - **Session Reliability:** Runs in a `connectedDevice` Foreground Service with optional auto-reconnect, keep-screen-awake while connected, and a confirmation-guarded **Power / Sleep** control.
 
 ---
