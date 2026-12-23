@@ -25,8 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Computer
@@ -61,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,6 +93,7 @@ fun DevicePickerSheet(
     val connectedAddress = (connectionState as? ConnectionState.Connected)?.host?.address
     var powerConfirmHost by remember { mutableStateOf<BondedHost?>(null) }
     var renamingHost by remember { mutableStateOf<BondedHost?>(null) }
+    var showPairingHelp by remember { mutableStateOf(false) }
     var discoverableStatus by remember { mutableStateOf<String?>(null) }
 
     val discoverableLauncher = rememberLauncherForActivityResult(
@@ -133,12 +137,21 @@ fun DevicePickerSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onRefresh) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh paired devices",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showPairingHelp = true }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = "Pairing help",
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    IconButton(onClick = onRefresh) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh paired devices",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -256,6 +269,25 @@ fun DevicePickerSheet(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Open Android Bluetooth settings")
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            TextButton(
+                onClick = { showPairingHelp = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Pairing help (TV & PC)",
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
         }
     }
 
@@ -317,6 +349,96 @@ fun DevicePickerSheet(
                 renamingHost = null
             },
             onDismiss = { renamingHost = null },
+        )
+    }
+
+    if (showPairingHelp) {
+        PairingHelpDialog(onDismiss = { showPairingHelp = false })
+    }
+}
+
+@Composable
+private fun PairingHelpDialog(
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        icon = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.BluetoothSearching,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+            )
+        },
+        title = {
+            Text(
+                text = "Pairing help",
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "First-time tip: Keep TuTouch open and tap \"Make phone visible for pairing (2 min)\" before pairing so your TV or PC detects the Bluetooth HID keyboard & mouse profile immediately.",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                PairingGuideStep(
+                    platform = "Samsung Tizen TV",
+                    steps = "Settings → General → External Device Manager → Input Device Manager → Bluetooth Device List.",
+                )
+                PairingGuideStep(
+                    platform = "LG webOS TV",
+                    steps = "Settings → General → Devices → External Devices → Connect Bluetooth Controller / Keyboard & Mouse.",
+                )
+                PairingGuideStep(
+                    platform = "Android TV / Google TV / Fire TV",
+                    steps = "Settings → Remotes & Accessories → Pair accessory.",
+                )
+                PairingGuideStep(
+                    platform = "Windows 10 / 11",
+                    steps = "Settings → Bluetooth & devices → Add device → Bluetooth (or More devices and printer settings → Add a device). If previously paired before installing TuTouch, remove the phone on Windows and Forget the PC on Android first.",
+                )
+                PairingGuideStep(
+                    platform = "macOS / Linux",
+                    steps = "Open Bluetooth settings → Connect / Pair with this phone, then return to TuTouch and tap Refresh → Connect.",
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Got it")
+            }
+        },
+    )
+}
+
+@Composable
+private fun PairingGuideStep(
+    platform: String,
+    steps: String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = platform,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = steps,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
